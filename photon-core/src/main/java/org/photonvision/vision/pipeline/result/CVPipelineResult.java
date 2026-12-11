@@ -19,6 +19,7 @@ package org.photonvision.vision.pipeline.result;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.photonvision.common.util.math.MathUtils;
 import org.photonvision.targeting.MultiTargetPNPResult;
@@ -35,6 +36,10 @@ public class CVPipelineResult implements Releasable {
     public final List<TrackedTarget> targets;
     public final Frame inputAndOutputFrame;
     public Optional<MultiTargetPNPResult> multiTagResult;
+    // Tag-aware auto exposure: the AprilTag pipeline's measurement (null when off or not this
+    // frame), and the controller's status for the UI (null when there is none)
+    public TagExposureSample tagExposureSample = null;
+    public Map<String, Object> autoExposureStatus = null;
     public final List<String> objectDetectionClassNames;
 
     public CVPipelineResult(

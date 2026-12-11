@@ -61,6 +61,7 @@ export interface WebsocketCameraSettingsUpdate {
   cameraQuirks: QuirkyCamera;
   minExposureRaw: number;
   maxExposureRaw: number;
+  hasSensorAutoExposure?: boolean;
   minWhiteBalanceTemp: number;
   maxWhiteBalanceTemp: number;
   matchedCameraInfo: PVCameraInfo;

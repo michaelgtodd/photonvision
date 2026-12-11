@@ -50,6 +50,8 @@ public class UICameraConfiguration {
     public QuirkyCamera cameraQuirks;
     public boolean isCSICamera;
     public double minExposureRaw;
+    // the sensor runs its own auto exposure: "Max Exposure" and tag-aware modes in the UI
+    public boolean hasSensorAutoExposure;
     public double maxExposureRaw;
     public double minWhiteBalanceTemp;
     public double maxWhiteBalanceTemp;

@@ -384,9 +384,31 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
         var fpsResult = calculateFPSPipe.run(null);
         var fps = fpsResult.output;
 
-        return new CVPipelineResult(
-                frame.sequenceID, sumPipeNanosElapsed, fps, targetList, multiTagResult, frame);
+        var result =
+                new CVPipelineResult(
+                        frame.sequenceID, sumPipeNanosElapsed, fps, targetList, multiTagResult, frame);
+
+        // Tag-aware auto exposure (TagAwareExposureController) measures the tags a few times a
+        // second; only the settings say whether the camera can use it, the controller checks that.
+        if (settings.cameraAutoExposure && settings.cameraTagAwareExposure) {
+            long now = System.nanoTime();
+            if (now - lastExposureSampleNanos >= EXPOSURE_SAMPLE_NANOS) {
+                lastExposureSampleNanos = now;
+                // Every detection that decoded cleanly, not only those past the decision-margin
+                // filter: a dim tag has a low margin, and it is exactly the one to brighten.
+                var decoded = new ArrayList<AprilTagDetection>();
+                for (var d : detections) {
+                    if (d.getHamming() <= settings.hammingDist) decoded.add(d);
+                }
+                result.tagExposureSample =
+                        TagExposureSampler.sample(frame.processedImage.getMat(), decoded, settings.tagFamily);
+            }
+        }
+        return result;
     }
+
+    private static final long EXPOSURE_SAMPLE_NANOS = 100_000_000L;
+    private long lastExposureSampleNanos = 0;
 
     @Override
     public void release() {

@@ -81,4 +81,18 @@ export interface PipelineResult {
   multitagResult?: MultitagResult;
   // Object detection class names -- empty if not doing object detection
   classNames: string[];
+  // Sensor auto exposure readout (cameras with one, in auto exposure)
+  autoExposure?: AutoExposureStatus;
+}
+
+export interface AutoExposureStatus {
+  mode: string;
+  exposureUs: number;
+  maxExposureUs: number;
+  aeTarget?: number;
+  tags?: number;
+  tagWhite?: number;
+  tagBlack?: number;
+  frameMean?: number;
+  frameClipped?: number;
 }

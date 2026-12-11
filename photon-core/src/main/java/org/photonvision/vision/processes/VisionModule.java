@@ -86,6 +86,7 @@ public class VisionModule implements AutoCloseable {
             new LinkedList<>();
     private final NTDataPublisher ntConsumer;
     private final UIDataPublisher uiDataConsumer;
+    private final TagAwareExposureController exposureController;
     private final StatusLEDConsumer statusLEDsConsumer;
     protected final QuirkyCamera cameraQuirks;
 
@@ -175,6 +176,11 @@ public class VisionModule implements AutoCloseable {
         uiDataConsumer = new UIDataPublisher(visionSource.getSettables().getConfiguration().uniqueName);
         statusLEDsConsumer =
                 new StatusLEDConsumer(visionSource.getSettables().getConfiguration().uniqueName);
+        // First, so the status it puts on each result reaches the UI publisher below.
+        exposureController =
+                new TagAwareExposureController(
+                        visionSource.getSettables(), () -> pipelineManager.getCurrentPipelineSettings());
+        resultConsumers.add(exposureController);
         resultConsumers.add(ntConsumer);
         resultConsumers.add(uiDataConsumer);
         resultConsumers.add(statusLEDsConsumer);
@@ -605,6 +611,10 @@ public class VisionModule implements AutoCloseable {
                         logger.error("Unable to set camera auto exposure!");
                         logger.error(e.toString());
                     }
+                    if (settables.hasSensorAutoExposure()) {
+                        settables.setAutoExposureMaxRaw(pipelineSettings.cameraAutoExposureMaxRaw);
+                    }
+                    exposureController.reset();
                     if (cameraQuirks.hasQuirk(CameraQuirk.Gain)) {
                         // If the gain is disabled for some reason, re-enable it
                         if (pipelineSettings.cameraGain == -1) pipelineSettings.cameraGain = 75;
@@ -718,6 +728,7 @@ public class VisionModule implements AutoCloseable {
         ret.cameraQuirks = visionSource.getSettables().getConfiguration().cameraQuirks;
         ret.minExposureRaw = visionSource.getSettables().getMinExposureRaw();
         ret.maxExposureRaw = visionSource.getSettables().getMaxExposureRaw();
+        ret.hasSensorAutoExposure = visionSource.getSettables().hasSensorAutoExposure();
         ret.minWhiteBalanceTemp = visionSource.getSettables().getMinWhiteBalanceTemp();
         ret.maxWhiteBalanceTemp = visionSource.getSettables().getMaxWhiteBalanceTemp();
 

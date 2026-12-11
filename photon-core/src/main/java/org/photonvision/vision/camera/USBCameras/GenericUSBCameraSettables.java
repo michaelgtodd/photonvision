@@ -276,6 +276,56 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
         softSet("gain", gain);
     }
 
+    // The AR0234 GMSL heads' driver (jetson-gmsl-quad-ar0234) adds this control; any camera that
+    // has it runs its auto exposure on the sensor, with brightness as its target.
+    private static final String PROP_AE_MAX_EXPOSURE = "ae_max_exposure";
+
+    @Override
+    public boolean hasSensorAutoExposure() {
+        return camera.getProperty(PROP_AE_MAX_EXPOSURE).getKind() != VideoProperty.Kind.NONE;
+    }
+
+    @Override
+    public void setAutoExposureMaxRaw(double maxRaw) {
+        if (!hasSensorAutoExposure()) return;
+        // Exposure is in microseconds on these heads, as is the cap; 0 lets the AE use the frame.
+        int us = maxRaw <= 0 || maxRaw >= maxExposure ? 0 : (int) Math.max(maxRaw, minExposure);
+        logger.debug("Setting auto exposure cap to " + us + " us (0 = the whole frame)");
+        softSet(PROP_AE_MAX_EXPOSURE, us);
+    }
+
+    @Override
+    public void setAutoExposureTargetRaw(int target) {
+        if (!hasSensorAutoExposure()) return;
+        // cscore's "brightness" is a percentage (0 to 100) of the control's range; the control's
+        // own value is "raw_brightness".
+        softSet("raw_brightness", target);
+    }
+
+    // The exposure the sensor's AE is using now. cscore caches control values when it opens the
+    // camera, so the driver's volatile ae_exposure control cannot reach here; the driver also puts
+    // it in sysfs on the sensor's I2C device, which the V4L2 name ends with ("... 9-0013").
+    private java.nio.file.Path aeExposureSysfs = null;
+    private boolean aeExposureSysfsLooked = false;
+
+    @Override
+    public double getAutoExposureUsedRaw() {
+        if (!aeExposureSysfsLooked) {
+            aeExposureSysfsLooked = true;
+            var m = java.util.regex.Pattern.compile("(\\d+-[0-9a-f]{4})$").matcher(camera.getInfo().name);
+            if (m.find()) {
+                var p = java.nio.file.Path.of("/sys/bus/i2c/devices", m.group(1), "ae_exposure_us");
+                if (java.nio.file.Files.isReadable(p)) aeExposureSysfs = p;
+            }
+        }
+        if (aeExposureSysfs == null) return -1;
+        try {
+            return Double.parseDouble(java.nio.file.Files.readString(aeExposureSysfs).trim());
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
     @Override
     public VideoMode getCurrentVideoMode() {
         return camera

@@ -64,6 +64,7 @@ public class UIDataPublisher implements CVPipelineResultConsumer {
 
         dataMap.put("targets", uiTargets);
         dataMap.put("classNames", result.objectDetectionClassNames);
+        if (result.autoExposureStatus != null) dataMap.put("autoExposure", result.autoExposureStatus);
 
         // Only send Multitag Results if they are present, similar to 3d pose
         if (result.multiTagResult.isPresent()) {

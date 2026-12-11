@@ -165,6 +165,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
           isCSICamera: d.isCSICamera,
           minExposureRaw: d.minExposureRaw,
           maxExposureRaw: d.maxExposureRaw,
+          hasSensorAutoExposure: d.hasSensorAutoExposure ?? false,
           pipelineNicknames: d.pipelineNicknames,
           currentPipelineIndex: d.currentPipelineIndex,
           pipelineSettings: d.currentPipelineSettings,

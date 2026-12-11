@@ -77,6 +77,26 @@ public abstract class VisionSourceSettables {
 
     public void setBlueGain(int blue) {}
 
+    /**
+     * Whether the sensor runs its own auto exposure towards the brightness control's value, with a
+     * settable exposure cap (the AR0234 GMSL heads: their driver's ae_max_exposure control). Such a
+     * camera gets "Max Exposure" in auto mode and the tag-aware auto exposure.
+     */
+    public boolean hasSensorAutoExposure() {
+        return false;
+    }
+
+    /** The longest exposure the sensor's auto exposure may use, in exposure units; 0 = no cap. */
+    public void setAutoExposureMaxRaw(double maxRaw) {}
+
+    /** The auto exposure's brightness target, in the sensor's own units (0 to 255). */
+    public void setAutoExposureTargetRaw(int target) {}
+
+    /** The exposure the sensor's auto exposure is using now, in exposure units; -1 if unknown. */
+    public double getAutoExposureUsedRaw() {
+        return -1;
+    }
+
     public abstract VideoMode getCurrentVideoMode();
 
     public void setVideoModeInternal(int index) {
