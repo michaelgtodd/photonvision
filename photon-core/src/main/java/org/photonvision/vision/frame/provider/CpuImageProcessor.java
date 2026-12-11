@@ -17,6 +17,7 @@
 
 package org.photonvision.vision.frame.provider;
 
+import org.opencv.core.Mat;
 import org.photonvision.common.util.numbers.IntegerCouple;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.FrameProvider;
@@ -77,9 +78,25 @@ public abstract class CpuImageProcessor extends FrameProvider {
     public final Frame get() {
         var input = getInputMat();
 
-        m_rImagePipe.run(input.colorImage.getMat());
         boolean rotated = m_rImagePipe.getParams().rotation() != ImageRotationMode.DEG_0;
-        if (input.greyImage != null && rotated) m_rImagePipe.run(input.greyImage.getMat());
+        if (input.greyImage != null && rotated) {
+            Mat color = input.colorImage.getMat();
+            Mat grey = input.greyImage.getMat();
+            if (!color.empty() && color.dataAddr() == grey.dataAddr()) {
+                // The colour image is a second header on the grey pixels (Y16 newest-frame capture
+                // and secondary feeds). Rotating both would rotate the shared pixels twice, and a
+                // 180-degree rotation is an in-place flip, so it cancelled itself out. Rotate the
+                // grey image once and point the colour header at the result.
+                m_rImagePipe.run(grey);
+                input.colorImage.release();
+                input.colorImage = new CVMat(grey.submat(0, grey.rows(), 0, grey.cols()));
+            } else {
+                m_rImagePipe.run(color);
+                m_rImagePipe.run(grey);
+            }
+        } else {
+            m_rImagePipe.run(input.colorImage.getMat());
+        }
 
         CVMat outputMat = null;
         if (!input.colorImage.getMat().empty()) {
