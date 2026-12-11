@@ -310,6 +310,16 @@ bool Attach(Grabber& g) {
     g.error = "fewer than 3 buffers";
     return false;
   }
+  // A STREAMON that failed (the head's sensor did not power on, say, after its
+  // coax was knocked loose) leaves every buffer queued in videobuf2, and QBUF of
+  // a queued buffer is EINVAL: from then on every attach failed below and the
+  // camera never came back, even once the driver could stream again. STREAMOFF
+  // hands every buffer back whether or not the queue is streaming; cscore is not
+  // streaming (its sink is disabled), so nothing of its is disturbed.
+  {
+    int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+    Xioctl(fd, VIDIOC_STREAMOFF, &type);
+  }
   // cscore is not streaming (its sink is disabled), so every buffer is idle.
   // If it still is, the QBUF fails and this retries.
   for (unsigned i = 0; i < buffers.size(); ++i) {
@@ -329,6 +339,7 @@ bool Attach(Grabber& g) {
   int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
   if (Xioctl(fd, VIDIOC_STREAMON, &type) != 0) {
     int err = errno;
+    Xioctl(fd, VIDIOC_STREAMOFF, &type);  // give back the buffers just queued
     Unmap(buffers);
     std::scoped_lock lock{g.mutex};
     g.error = std::string("STREAMON: ") + std::strerror(err);
