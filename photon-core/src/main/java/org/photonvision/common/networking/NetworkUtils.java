@@ -19,6 +19,7 @@ package org.photonvision.common.networking;
 
 import io.avaje.jsonb.Json;
 import java.io.IOException;
+import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.ArrayList;
@@ -268,8 +269,17 @@ public class NetworkUtils {
                 if (!config.runNTServer) {
                     var conn = NetworkTableInstance.getDefault().getConnections();
                     if (conn.length > 0 && !conn[0].remoteIp.equals("127.0.0.1")) {
-                        var addr = InetAddress.getByName(conn[0].remoteIp);
-                        return formatMacAddress(NetworkInterface.getByInetAddress(addr).getHardwareAddress());
+                        // The interface that routes to the NT server. getByInetAddress() only knows
+                        // local addresses, so look up the source address the kernel would use to
+                        // reach the server (a UDP "connect" only selects a route; nothing is sent).
+                        // Falls through to the checks below when that finds nothing.
+                        try (var probe = new DatagramSocket()) {
+                            probe.connect(InetAddress.getByName(conn[0].remoteIp), conn[0].remotePort);
+                            var iface = NetworkInterface.getByInetAddress(probe.getLocalAddress());
+                            if (iface != null && iface.getHardwareAddress() != null) {
+                                return formatMacAddress(iface.getHardwareAddress());
+                            }
+                        }
                     }
                 }
                 // Connected to a localhost server or we are the server? Try resolving ourselves. Only
