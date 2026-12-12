@@ -168,6 +168,74 @@ public class TagAwareExposureControllerTest {
         assertEquals(base, c.target(), 1.0);
     }
 
+    /** A tag with this white and contrast (both 0 to 255), the frame at the target. */
+    private static TagExposureSample tag(double white, double contrast, double target, long now) {
+        return new TagExposureSample(1, white, white - contrast, white, target * 0.6, 0, now);
+    }
+
+    @Test
+    public void holdsAtThePreferredExposureRatherThanBrighten() {
+        // Gain at its ceiling and the exposure at the preferred 1 ms; the tags are under Tag
+        // Brightness (50%) but well over the minimum contrast: no more exposure.
+        var c = new TagAwareExposureController(null, null);
+        var s = settings();
+        s.cameraTagWhiteTarget = 50;
+        c.setTargetForTest(60);
+        c.setCameraForTest(1000, 10.67, 10.67);
+        long t = 1_000_000_000L;
+        c.setSampleForTest(tag(90, 70, 60, t));
+        c.step(s, t);
+        assertEquals(60, c.target(), 1e-9);
+    }
+
+    @Test
+    public void goesPastThePreferredExposureForDimTags() {
+        // Same, but the tags' contrast (5%) is under the minimum (20%): the light demands it.
+        var c = new TagAwareExposureController(null, null);
+        var s = settings();
+        s.cameraTagWhiteTarget = 50;
+        c.setTargetForTest(60);
+        c.setCameraForTest(1000, 10.67, 10.67);
+        long t = 1_000_000_000L;
+        c.setSampleForTest(tag(30, 13, 60, t));
+        c.step(s, t);
+        assertTrue(c.target() > 60, "raised: " + c.target());
+    }
+
+    @Test
+    public void comesBackToThePreferredExposureWhenTagsAreClear() {
+        // Past the preferred (3 ms, gain at its ceiling) with plenty of contrast: trim, but only
+        // down to what keeps the contrast over the minimum.
+        var c = new TagAwareExposureController(null, null);
+        var s = settings();
+        s.cameraTagWhiteTarget = 50;
+        c.setTargetForTest(100);
+        c.setCameraForTest(3000, 10.67, 10.67);
+        long t = 1_000_000_000L;
+        c.setSampleForTest(tag(127, 100, 100, t));
+        c.step(s, t);
+        assertTrue(c.target() < 100, "lowered: " + c.target());
+        // within the band (contrast 1.3x the minimum): holds
+        c.setTargetForTest(100);
+        c.setSampleForTest(tag(127, 0.2 * 255 * 1.3, 100, t + STEP));
+        c.step(s, t + STEP);
+        assertEquals(100, c.target(), 1e-9);
+    }
+
+    @Test
+    public void steersNormallyWhileGainHasRoom() {
+        // Under the preferred exposure with gain to spare: aims at Tag Brightness as before.
+        var c = new TagAwareExposureController(null, null);
+        var s = settings();
+        s.cameraTagWhiteTarget = 50;
+        c.setTargetForTest(60);
+        c.setCameraForTest(950, 4.0, 10.67);
+        long t = 1_000_000_000L;
+        c.setSampleForTest(tag(90, 70, 60, t));
+        c.step(s, t);
+        assertTrue(c.target() > 60, "raised: " + c.target());
+    }
+
     @Test
     public void staleSamplesAreIgnored() {
         var c = new TagAwareExposureController(null, null);

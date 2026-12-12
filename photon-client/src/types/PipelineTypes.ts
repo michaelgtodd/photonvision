@@ -120,6 +120,8 @@ export interface PipelineSettings {
   cameraAutoExposureMaxRaw: number;
   cameraTagAwareExposure: boolean;
   cameraTagWhiteTarget: number;
+  cameraPreferredExposureRaw: number;
+  cameraMinTagContrast: number;
   offsetSinglePoint: { x: number; y: number };
   cameraBrightness: number;
   offsetDualPointAArea: number;
@@ -204,7 +206,9 @@ export const DefaultPipelineSettings: Omit<
   cameraMinExposureRaw: 1,
   cameraAutoExposureMaxRaw: 0,
   cameraTagAwareExposure: false,
-  cameraTagWhiteTarget: 75,
+  cameraTagWhiteTarget: 50,
+  cameraPreferredExposureRaw: 1000,
+  cameraMinTagContrast: 20,
   cameraMaxExposureRaw: 2,
   crosshair: true,
   blockForFrames: true

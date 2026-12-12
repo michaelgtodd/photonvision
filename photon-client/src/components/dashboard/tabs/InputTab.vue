@@ -73,7 +73,8 @@ const currentStreamResolutionIndex = computed<number>({
   }
 });
 // Cameras whose sensor runs its own auto exposure (the AR0234 GMSL heads) get a three-way exposure
-// mode, a Max Exposure slider in auto mode, and the tag-aware mode on AprilTag pipelines.
+// mode; the tag-aware mode (AprilTag pipelines) adds Preferred Exposure, Tag Brightness and Minimum
+// Tag Contrast.
 const sensorAE = computed(() => useCameraSettingsStore().currentCameraSettings.hasSensorAutoExposure === true);
 const isAprilTag = computed(() => useCameraSettingsStore().currentPipelineType === PipelineType.AprilTag);
 const tagAware = computed(
@@ -98,28 +99,22 @@ const exposureMode = computed<number>({
     useCameraSettingsStore().changeCurrentPipelineSetting({ cameraAutoExposure: mode !== 0 }, false);
   }
 });
-// 0 is stored for "no cap"; the slider shows that as its maximum, and its maximum stores 0.
-const aeMaxExposure = computed<number>({
-  get: () => {
-    const v = useCameraSettingsStore().currentPipelineSettings.cameraAutoExposureMaxRaw;
-    return v > 0 ? v : useCameraSettingsStore().maxExposureRaw;
-  },
-  set: (v) => {
-    const max = useCameraSettingsStore().maxExposureRaw;
-    useCameraSettingsStore().changeCurrentPipelineSetting({ cameraAutoExposureMaxRaw: v >= max ? 0 : v }, false);
-  }
-});
 const aeStatus = computed(() => useStateStore().currentPipelineResults?.autoExposure);
 const aeReadout = computed(() => {
   const st = aeStatus.value;
   if (!st) return "";
   const parts: string[] = [];
   if (st.exposureUs >= 0) {
-    const capped = st.maxExposureUs > 0 && st.exposureUs >= st.maxExposureUs * 0.97;
-    parts.push(`exposure ${(st.exposureUs / 1000).toFixed(2)} ms${capped ? " (at max: gain making up)" : ""}`);
+    parts.push(
+      `exposure ${(st.exposureUs / 1000).toFixed(2)} ms` + (st.gain !== undefined ? ` × gain ${st.gain}` : "")
+    );
+    // The smear in a 360°/s spin, in cells of a 6.5" 36h11 tag 4 m away (0.295° each).
+    if (st.preferredExposureUs !== undefined)
+      parts.push(`blur ≈ ${((0.36 * st.exposureUs) / 295).toFixed(1)} cells at 360°/s, 4 m`);
   }
   if (st.aeTarget !== undefined) parts.push(`AE target ${st.aeTarget}`);
-  if (st.tagWhite !== undefined) parts.push(`tag white ${st.tagWhite}% / black ${st.tagBlack}%`);
+  if (st.tagWhite !== undefined)
+    parts.push(`tag white ${st.tagWhite}% / black ${st.tagBlack}% (contrast ${st.tagContrast}%)`);
   if (st.frameClipped !== undefined && st.frameClipped > 0) parts.push(`${st.frameClipped}% clipped`);
   parts.push(st.mode);
   return parts.join(" · ");
@@ -153,14 +148,17 @@ const interactiveCols = computed(() =>
       "
     />
     <pv-slider
-      v-if="sensorAE && useCameraSettingsStore().currentPipelineSettings.cameraAutoExposure"
-      v-model="aeMaxExposure"
-      label="Max Exposure"
-      tooltip="Longest exposure the auto exposure may use, in microseconds; beyond it the camera raises gain instead. Shorter means less motion blur and more noise. At the far right there is no limit (the whole frame)."
+      v-if="sensorAE && tagAware"
+      v-model="useCameraSettingsStore().currentPipelineSettings.cameraPreferredExposureRaw"
+      label="Preferred Exposure"
+      tooltip="In microseconds. The auto exposure raises gain rather than go longer than this (less motion blur, more noise), and goes longer only when the light demands it: gain at its maximum and the tags' contrast under Minimum Tag Contrast."
       :min="useCameraSettingsStore().minExposureRaw"
       :max="useCameraSettingsStore().maxExposureRaw"
       :slider-cols="interactiveCols"
       :step="1"
+      @update:modelValue="
+        (args) => useCameraSettingsStore().changeCurrentPipelineSetting({ cameraPreferredExposureRaw: args }, false)
+      "
     />
     <pv-slider
       v-else
@@ -180,12 +178,24 @@ const interactiveCols = computed(() =>
       v-if="sensorAE && tagAware"
       v-model="useCameraSettingsStore().currentPipelineSettings.cameraTagWhiteTarget"
       label="Tag Brightness"
-      tooltip="How bright the tags' white border should come out, in percent of full scale. Higher gives more contrast until the white clips."
+      tooltip="How bright the tags' white border should come out, in percent of full scale, while that fits within the Preferred Exposure. Higher gives more contrast until the white clips."
       :min="20"
       :max="95"
       :slider-cols="interactiveCols"
       @update:modelValue="
         (args) => useCameraSettingsStore().changeCurrentPipelineSetting({ cameraTagWhiteTarget: args }, false)
+      "
+    />
+    <pv-slider
+      v-if="sensorAE && tagAware"
+      v-model="useCameraSettingsStore().currentPipelineSettings.cameraMinTagContrast"
+      label="Minimum Tag Contrast"
+      tooltip="The tags' white minus black, in percent of full scale, worth a longer exposure than the preferred one (more motion blur) when gain alone cannot reach it."
+      :min="0"
+      :max="50"
+      :slider-cols="interactiveCols"
+      @update:modelValue="
+        (args) => useCameraSettingsStore().changeCurrentPipelineSetting({ cameraMinTagContrast: args }, false)
       "
     />
     <pv-slider

@@ -44,10 +44,18 @@ public class CVPipelineSettings implements Cloneable {
     // Cameras with a sensor auto exposure (VisionSourceSettables.hasSensorAutoExposure) only:
     // the longest exposure it may use, in exposure units (0 = no cap, the whole frame)...
     public double cameraAutoExposureMaxRaw = 0;
-    // ...and, in AprilTag pipelines, whether to aim it at the tags (TagAwareExposureController),
-    // with their white border at this percent of full scale.
+    // ...and, in AprilTag pipelines, whether to aim it at the tags (TagAwareExposureController):
+    // their white border at this percent of full scale (static detection and jitter measured flat
+    // from 30 to 90; 50 leaves headroom under spotlights and uses less gain),
     public boolean cameraTagAwareExposure = false;
-    public int cameraTagWhiteTarget = 75;
+    public int cameraTagWhiteTarget = 50;
+    // the exposure the AE stays at or under while it has gain to spare, in exposure units (us on
+    // the AR0234 heads; 1 ms keeps the smear of a robot driving 4.5 m/s past a tag 2 m away under
+    // half a tag cell out to 5 m), going past it only when the light demands it,
+    public double cameraPreferredExposureRaw = 1000;
+    // and the tags' white minus black, in percent of full scale, worth more exposure (motion
+    // blur) than the preferred: a tag stopped decoding at 7% (decision margin 20), so twice 10%.
+    public int cameraMinTagContrast = 20;
     public int cameraBrightness = 50;
     // Currently only used by a few cameras (notably the zero-copy Pi Camera driver) with the Gain
     // quirk

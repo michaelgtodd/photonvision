@@ -42,6 +42,12 @@ import org.photonvision.vision.pipeline.result.TagExposureSample;
  * limited per step and with a deadband, which leaves the AE time (about half a second) to get
  * there.
  *
+ * <p>Motion blur: the pipeline's Preferred Exposure goes to the sensor, whose AE then raises gain
+ * rather than lengthen the exposure past it, and goes past it only once gain is at its ceiling.
+ * Past it, the tags decide whether the light demands it: tags dimmer than the Minimum Tag Contrast
+ * (their white minus black) still get more; tags comfortably above it bring the exposure back
+ * towards the preferred, giving up some of the Tag Brightness; in between it holds.
+ *
  * <p>Runs on the vision thread as the first result consumer, and puts a status map on every result
  * for the UI's readout, in auto exposure whether or not the tag-aware mode is on.
  */
@@ -59,6 +65,11 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
     // The camera is at its limit (exposure at its max, gain at the AE's ceiling) when the frame
     // is this much darker than the target asks for: raising the target then changes nothing.
     static final double SATURATED_FRACTION = 0.5;
+    // Past the preferred exposure: more for tags under the minimum contrast, aiming a little above
+    // it; back towards the preferred only above this much of it, a band so the two do not hunt.
+    static final double CONTRAST_AIM = 1.25;
+    static final double CONTRAST_TRIM = 1.4;
+    static final double PAST_PREFERRED = 1.15; // exposure past the preferred by this: past it
     static final double MIN_TARGET = 3;
     static final double MAX_TARGET = 230;
 
@@ -71,6 +82,11 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
     private long lastTagNanos = 0;
     private long lastStatusNanos = 0;
     private TagExposureSample lastSample = null;
+    private double appliedPreferred = Double.NaN;
+    // the sensor AE's exposure (exposure units) and gain, read before each step; -1 if unknown
+    private double exposureNow = -1;
+    private double gainNow = -1;
+    private double gainMax = -1;
     private String state = "";
     private Map<String, Object> status = null;
 
@@ -85,6 +101,7 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
         active = false;
         lastSample = null;
         status = null;
+        appliedPreferred = Double.NaN;
     }
 
     /** Whether a pipeline with these settings wants the tag-aware mode on this camera. */
@@ -100,6 +117,13 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
         CVPipelineSettings s = settingsSupplier.get();
         if (s == null || !settables.hasSensorAutoExposure()) return;
         long now = System.nanoTime();
+
+        // The preferred exposure belongs to the tag-aware mode; elsewhere the AE's own behaviour.
+        double preferred = wanted(s, settables) ? Math.max(0, s.cameraPreferredExposureRaw) : 0;
+        if (preferred != appliedPreferred) {
+            appliedPreferred = preferred;
+            settables.setAutoExposurePreferredRaw(preferred);
+        }
 
         if (!wanted(s, settables)) {
             if (active) {
@@ -130,6 +154,9 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
         if (now - lastUpdateNanos >= UPDATE_NANOS) {
             lastUpdateNanos = now;
             double before = target;
+            exposureNow = settables.getAutoExposureUsedRaw();
+            gainNow = settables.getAutoExposureGain();
+            gainMax = settables.getAutoExposureMaxGain();
             step(s, now);
             if (Math.round(target) != Math.round(before)) {
                 settables.setAutoExposureTargetRaw((int) Math.round(target));
@@ -141,6 +168,7 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
                 if (lastSample.tags() > 0) {
                     status.put("tagWhite", pct(lastSample.tagWhite()));
                     status.put("tagBlack", pct(lastSample.tagBlack()));
+                    status.put("tagContrast", pct(lastSample.tagWhite() - lastSample.tagBlack()));
                 }
                 status.put("frameMean", pct(lastSample.frameMean()));
                 status.put("frameClipped", Math.round(lastSample.frameClipped() * 1000) / 10.0);
@@ -160,12 +188,42 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
             double ratio = desired / Math.max(sample.tagWhite(), 4.0);
             // A clipped tag reads lower than it really is: always come down.
             if (sample.maxTagWhite() >= CLIPPED_LEVEL) ratio = Math.min(ratio, 0.85);
+
+            double contrast = Math.max(sample.tagWhite() - sample.tagBlack(), 1.0);
+            double minContrast = Math.clamp(s.cameraMinTagContrast, 0, 90) / 100.0 * 255.0;
+            double preferred = s.cameraPreferredExposureRaw;
+            boolean known = preferred > 0 && exposureNow > 0;
+            // The AE only goes past the preferred exposure with gain at its ceiling.
+            boolean past = known && exposureNow > preferred * PAST_PREFERRED;
+            boolean atPreferred =
+                    past
+                            || (known
+                                    && exposureNow > preferred * 0.8
+                                    && gainMax > 0
+                                    && gainNow >= gainMax * 0.97);
+            boolean dim = minContrast > 0 && contrast < minContrast;
+
             if (ratio > 1 + DEADBAND && sample.frameMean() < SATURATED_FRACTION * target) {
                 // Asking for more would only wind the target up, to blow the image out the moment
                 // the light comes back; hold it at the pipeline's Brightness at most instead.
                 double base = baseline(s);
                 if (target > base) target += (base - target) * 0.15;
                 state = "tags, camera at its limit";
+            } else if (dim) {
+                // The light demands it: more, past the preferred exposure if need be.
+                double toContrast = CONTRAST_AIM * minContrast / contrast;
+                double r = atPreferred ? toContrast : Math.max(ratio, toContrast);
+                target *= Math.clamp(Math.pow(r, DAMPING), 1.0, MAX_STEP_UP);
+                state = atPreferred ? "tags dim, exposure past preferred" : "tags dim";
+            } else if (past && contrast > CONTRAST_TRIM * minContrast) {
+                // More exposure (blur) than the tags need: back towards the preferred.
+                double r = Math.max(preferred / exposureNow, CONTRAST_AIM * minContrast / contrast);
+                r = Math.min(r, ratio);
+                target *= Math.clamp(Math.pow(r, DAMPING), MAX_STEP_DOWN, 1.0);
+                state = "tags, back to preferred exposure";
+            } else if (atPreferred && ratio > 1) {
+                // Brighter tags would cost blur they do not need.
+                state = past ? "tags, exposure past preferred" : "tags, at preferred exposure";
             } else if (Math.abs(ratio - 1) > DEADBAND) {
                 target *= Math.clamp(Math.pow(ratio, DAMPING), MAX_STEP_DOWN, MAX_STEP_UP);
                 state = "tags";
@@ -203,6 +261,12 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
         lastSample = sample;
     }
 
+    void setCameraForTest(double exposure, double gain, double maxGain) {
+        exposureNow = exposure;
+        gainNow = gain;
+        gainMax = maxGain;
+    }
+
     /** The pipeline's Brightness (percent) in the sensor's target units, as cscore maps it. */
     static double baseline(CVPipelineSettings s) {
         return Math.clamp(s.cameraBrightness, 0, 100) * 255.0 / 100.0;
@@ -212,7 +276,9 @@ public class TagAwareExposureController implements CVPipelineResultConsumer {
         var m = new HashMap<String, Object>();
         m.put("mode", mode);
         m.put("exposureUs", settables.getAutoExposureUsedRaw());
-        m.put("maxExposureUs", s.cameraAutoExposureMaxRaw);
+        double gain = settables.getAutoExposureGain();
+        if (gain > 0) m.put("gain", Math.round(gain * 100) / 100.0);
+        if (wanted(s, settables)) m.put("preferredExposureUs", s.cameraPreferredExposureRaw);
         return m;
     }
 

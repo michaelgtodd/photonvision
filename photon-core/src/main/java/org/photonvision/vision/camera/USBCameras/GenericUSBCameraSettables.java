@@ -279,6 +279,10 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
     // The AR0234 GMSL heads' driver (jetson-gmsl-quad-ar0234) adds this control; any camera that
     // has it runs its auto exposure on the sensor, with brightness as its target.
     private static final String PROP_AE_MAX_EXPOSURE = "ae_max_exposure";
+    private static final String PROP_AE_PREFERRED_EXPOSURE = "ae_preferred_exposure";
+    // The AR0234's AE stops raising analog gain at 10.67x (its 0x38 code), short of the 16x the
+    // sensor has in manual mode.
+    private static final double AE_MAX_GAIN = 10.67;
 
     @Override
     public boolean hasSensorAutoExposure() {
@@ -295,6 +299,25 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
     }
 
     @Override
+    public void setAutoExposurePreferredRaw(double preferredRaw) {
+        if (camera.getProperty(PROP_AE_PREFERRED_EXPOSURE).getKind() == VideoProperty.Kind.NONE) return;
+        int us = preferredRaw <= 0 ? 0 : (int) Math.clamp(preferredRaw, minExposure, maxExposure);
+        logger.debug("Setting auto exposure's preferred exposure to " + us + " us (0 = none)");
+        softSet(PROP_AE_PREFERRED_EXPOSURE, us);
+    }
+
+    @Override
+    public double getAutoExposureGain() {
+        double g = readAeSysfs("ae_gain");
+        return g > 0 ? g / 100.0 : -1;
+    }
+
+    @Override
+    public double getAutoExposureMaxGain() {
+        return hasSensorAutoExposure() ? AE_MAX_GAIN : -1;
+    }
+
+    @Override
     public void setAutoExposureTargetRaw(int target) {
         if (!hasSensorAutoExposure()) return;
         // cscore's "brightness" is a percentage (0 to 100) of the control's range; the control's
@@ -302,25 +325,30 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
         softSet("raw_brightness", target);
     }
 
-    // The exposure the sensor's AE is using now. cscore caches control values when it opens the
-    // camera, so the driver's volatile ae_exposure control cannot reach here; the driver also puts
-    // it in sysfs on the sensor's I2C device, which the V4L2 name ends with ("... 9-0013").
-    private java.nio.file.Path aeExposureSysfs = null;
-    private boolean aeExposureSysfsLooked = false;
+    // What the sensor's AE is using now. cscore caches control values when it opens the camera, so
+    // the driver's volatile ae_exposure control cannot reach here; the driver also puts the AE's
+    // exposure (us) and gain (x100) in sysfs on the sensor's I2C device, which the V4L2 name ends
+    // with ("... 9-0013").
+    private java.nio.file.Path aeSysfsDir = null;
+    private boolean aeSysfsLooked = false;
 
     @Override
     public double getAutoExposureUsedRaw() {
-        if (!aeExposureSysfsLooked) {
-            aeExposureSysfsLooked = true;
+        return readAeSysfs("ae_exposure_us");
+    }
+
+    private double readAeSysfs(String name) {
+        if (!aeSysfsLooked) {
+            aeSysfsLooked = true;
             var m = java.util.regex.Pattern.compile("(\\d+-[0-9a-f]{4})$").matcher(camera.getInfo().name);
             if (m.find()) {
-                var p = java.nio.file.Path.of("/sys/bus/i2c/devices", m.group(1), "ae_exposure_us");
-                if (java.nio.file.Files.isReadable(p)) aeExposureSysfs = p;
+                var dir = java.nio.file.Path.of("/sys/bus/i2c/devices", m.group(1));
+                if (java.nio.file.Files.isReadable(dir.resolve("ae_exposure_us"))) aeSysfsDir = dir;
             }
         }
-        if (aeExposureSysfs == null) return -1;
+        if (aeSysfsDir == null) return -1;
         try {
-            return Double.parseDouble(java.nio.file.Files.readString(aeExposureSysfs).trim());
+            return Double.parseDouble(java.nio.file.Files.readString(aeSysfsDir.resolve(name)).trim());
         } catch (Exception e) {
             return -1;
         }

@@ -88,11 +88,13 @@ export interface PipelineResult {
 export interface AutoExposureStatus {
   mode: string;
   exposureUs: number;
-  maxExposureUs: number;
+  gain?: number;
+  preferredExposureUs?: number;
   aeTarget?: number;
   tags?: number;
   tagWhite?: number;
   tagBlack?: number;
+  tagContrast?: number;
   frameMean?: number;
   frameClipped?: number;
 }
