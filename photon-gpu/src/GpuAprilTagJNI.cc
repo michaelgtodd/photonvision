@@ -93,11 +93,13 @@ extern "C" {
  * Method:    create
  * Signature: (IIIIIZFLjava/lang/String;)J
  *
- * decimate must be 2: the detector's packed point encoding (10-bit x/y,
- * 20-bit union-find representatives) is sized for the half-resolution
- * image; at decimate 1 a 1920x1200 frame overflows it and tags with
- * x > 1023 are silently lost (measured). Kept as a parameter for smaller
- * frames.
+ * decimate is 1 (quad finding at full resolution, the pipeline's
+ * gpuFullResolution) or 2. The packed point encoding (points.h: 11-bit x/y,
+ * dense 19-bit blob ids) limits the thresholded image to 2048x2048, so
+ * 1920x1200 works at decimate 1. Before the wider keys (10-bit x/y, 20-bit
+ * union-find representatives) tags past x = 1023 were silently lost at
+ * decimate 1. minBlobSize is the smallest blob that makes boundary points
+ * (971's fixed 25 by default).
  */
 JNIEXPORT jlong JNICALL Java_org_photonvision_jni_GpuAprilTagJNI_create(
     JNIEnv *env, jclass, jint width, jint height, jint decimate, jint cpuThreads,
