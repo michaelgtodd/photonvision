@@ -72,8 +72,10 @@ public final class TagExposureSampler {
                     double v = (j + 0.5) / n;
                     // Bilinear between the corners; outside the quad it extrapolates, which is
                     // close enough to the perspective for a ring half a cell beyond it.
-                    double x = (1 - v) * ((1 - u) * c[0] + u * c[2]) + v * ((1 - u) * c[6] + u * c[4]);
-                    double y = (1 - v) * ((1 - u) * c[1] + u * c[3]) + v * ((1 - u) * c[7] + u * c[5]);
+                    double x =
+                            (1 - v) * ((1 - u) * c[0] + u * c[2]) + v * ((1 - u) * c[6] + u * c[4]);
+                    double y =
+                            (1 - v) * ((1 - u) * c[1] + u * c[3]) + v * ((1 - u) * c[7] + u * c[5]);
                     int col = (int) Math.round(x);
                     int row = (int) Math.round(y);
                     if (col < 0 || row < 0 || col >= grey.cols() || row >= grey.rows()) continue;
@@ -113,7 +115,9 @@ public final class TagExposureSampler {
             Imgproc.resize(
                     grey,
                     small,
-                    new Size(Math.max(1, grey.cols() / FRAME_STEP), Math.max(1, grey.rows() / FRAME_STEP)),
+                    new Size(
+                            Math.max(1, grey.cols() / FRAME_STEP),
+                            Math.max(1, grey.rows() / FRAME_STEP)),
                     0,
                     0,
                     Imgproc.INTER_NEAREST);

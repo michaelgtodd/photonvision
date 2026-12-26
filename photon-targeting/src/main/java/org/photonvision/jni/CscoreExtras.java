@@ -47,8 +47,8 @@ public class CscoreExtras {
     public static native long wrapRawFrame(long rawFramePtr);
 
     /**
-     * Wrap the data owned by a RawFrame in a cv::Mat of a caller-chosen element type, after checking
-     * that the frame really holds what the caller expects.
+     * Wrap the data owned by a RawFrame in a cv::Mat of a caller-chosen element type, after
+     * checking that the frame really holds what the caller expects.
      *
      * <p>Unlike {@link #wrapRawFrame}, which picks the type from the frame's pixel format and views
      * Y16 as two 8-bit channels, this lets a 16-bit grey frame be viewed as CV_16UC1 so it can be

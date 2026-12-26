@@ -102,7 +102,8 @@ public class FarFieldSearch implements AutoCloseable {
                     try {
                         var c = wanted;
                         if (c != null) detector.configure(c.family(), c.threads(), c.quadParams());
-                        List<AprilTagDetection> found = detector.detectRegionImage(copy, r.x, r.y, upsample);
+                        List<AprilTagDetection> found =
+                                detector.detectRegionImage(copy, r.x, r.y, upsample);
                         synchronized (lock) {
                             latest = found;
                             latestSeq = seq;

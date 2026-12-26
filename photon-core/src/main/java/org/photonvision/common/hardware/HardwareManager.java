@@ -74,7 +74,10 @@ public class HardwareManager implements AutoCloseable {
                         .getIntegerTopic("ledModeRequest")
                         .subscribe(-1);
         ledModeState =
-                NetworkTablesManager.getInstance().kRootTable.getIntegerTopic("ledModeState").publish();
+                NetworkTablesManager.getInstance()
+                        .kRootTable
+                        .getIntegerTopic("ledModeState")
+                        .publish();
         ledModeState.set(VisionLEDMode.kDefault.value);
 
         // Device factory is lazy to prevent creating one if it will go unused.
@@ -101,7 +104,8 @@ public class HardwareManager implements AutoCloseable {
             tempStatusLED =
                     hardwareConfig
                             .statusLEDConfig
-                            // A 2026 config with no status LED pins migrates to an LED on pins -1 (202703):
+                            // A 2026 config with no status LED pins migrates to an LED on pins -1
+                            // (202703):
                             // that is no status LED, not a broken one.
                             .filter(it -> Arrays.stream(it.pins()).anyMatch(pin -> pin >= 0))
                             .map(it -> it.create(lazyDeviceFactory.get()));
@@ -121,8 +125,12 @@ public class HardwareManager implements AutoCloseable {
                                             lazyDeviceFactory.get(),
                                             hardwareConfig.ledPins,
                                             hardwareConfig.ledsCanDim,
-                                            hasBrightnessRange ? hardwareConfig.ledBrightnessRange.get(0) : 0,
-                                            hasBrightnessRange ? hardwareConfig.ledBrightnessRange.get(1) : 100,
+                                            hasBrightnessRange
+                                                    ? hardwareConfig.ledBrightnessRange.get(0)
+                                                    : 0,
+                                            hasBrightnessRange
+                                                    ? hardwareConfig.ledBrightnessRange.get(1)
+                                                    : 100,
                                             hardwareConfig.ledPWMFrequency,
                                             ledModeState::set));
         } catch (DeviceAlreadyOpenedException | NoSuchDeviceException e) {
@@ -152,12 +160,14 @@ public class HardwareManager implements AutoCloseable {
 
     public static HardwareManager getInstance() {
         if (instance == null) {
-            throw new IllegalStateException("HardwareManager not initialized! Call initialize() first.");
+            throw new IllegalStateException(
+                    "HardwareManager not initialized! Call initialize() first.");
         }
         return instance;
     }
 
-    public static void initialize(HardwareConfig hardwareConfig, HardwareSettings hardwareSettings) {
+    public static void initialize(
+            HardwareConfig hardwareConfig, HardwareSettings hardwareSettings) {
         if (instance != null) {
             logger.warn("HardwareManager already initialized, replacing!");
             instance.close();
@@ -184,13 +194,17 @@ public class HardwareManager implements AutoCloseable {
         // Populate pin info according to hardware config
         for (int pin : hardwareConfig.ledPins) {
             if (hardwareConfig.ledsCanDim) {
-                pinInfo.addGpioPinInfo(pin, pin, List.of(DeviceMode.PWM_OUTPUT, DeviceMode.DIGITAL_OUTPUT));
+                pinInfo.addGpioPinInfo(
+                        pin, pin, List.of(DeviceMode.PWM_OUTPUT, DeviceMode.DIGITAL_OUTPUT));
             } else {
                 pinInfo.addGpioPinInfo(pin, pin, List.of(DeviceMode.DIGITAL_OUTPUT));
             }
         }
         for (int pin :
-                hardwareConfig.statusLEDConfig.map(StatusLedConfig::pins).orElseGet(() -> new int[0])) {
+                hardwareConfig
+                        .statusLEDConfig
+                        .map(StatusLedConfig::pins)
+                        .orElseGet(() -> new int[0])) {
             pinInfo.addGpioPinInfo(pin, pin, List.of(DeviceMode.DIGITAL_OUTPUT));
         }
 

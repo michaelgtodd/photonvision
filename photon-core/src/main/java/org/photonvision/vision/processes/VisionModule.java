@@ -17,6 +17,7 @@
 
 package org.photonvision.vision.processes;
 
+import io.avaje.jsonb.Json;
 import io.javalin.websocket.WsContext;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -80,8 +82,7 @@ public class VisionModule implements AutoCloseable {
     private final VisionModuleChangeSubscriber changeSubscriber;
     private final SubscriberHandle changeSubscriberHandle;
     private final LinkedList<CVPipelineResultConsumer> resultConsumers = new LinkedList<>();
-    // Raw result consumers run before any drawing has been done by the
-    // OutputStreamPipeline
+    // Raw result consumers run before any drawing has been done by the OutputStreamPipeline
     private final LinkedList<BiConsumer<Frame, List<TrackedTarget>>> streamResultConsumers =
             new LinkedList<>();
     private final NTDataPublisher ntConsumer;
@@ -173,20 +174,23 @@ public class VisionModule implements AutoCloseable {
                         this::setFPSLimit,
                         this::getEnabled,
                         this::setEnabled);
-        uiDataConsumer = new UIDataPublisher(visionSource.getSettables().getConfiguration().uniqueName);
+        uiDataConsumer =
+                new UIDataPublisher(visionSource.getSettables().getConfiguration().uniqueName);
         statusLEDsConsumer =
                 new StatusLEDConsumer(visionSource.getSettables().getConfiguration().uniqueName);
         // First, so the status it puts on each result reaches the UI publisher below.
         exposureController =
                 new TagAwareExposureController(
-                        visionSource.getSettables(), () -> pipelineManager.getCurrentPipelineSettings());
+                        visionSource.getSettables(),
+                        () -> pipelineManager.getCurrentPipelineSettings());
         resultConsumers.add(exposureController);
         resultConsumers.add(ntConsumer);
         resultConsumers.add(uiDataConsumer);
         resultConsumers.add(statusLEDsConsumer);
         resultConsumers.add(
                 (result) ->
-                        lastPipelineResultBestTarget = result.hasTargets() ? result.targets.get(0) : null);
+                        lastPipelineResultBestTarget =
+                                result.hasTargets() ? result.targets.get(0) : null);
         resultConsumers.addAll(extraConsumers);
 
         // Sync VisionModule state with the first pipeline index
@@ -206,7 +210,9 @@ public class VisionModule implements AutoCloseable {
                     .ifPresent(
                             (visionLED) ->
                                     visionLED.setPipelineModeSupplier(
-                                            () -> pipelineManager.getCurrentPipelineSettings().ledMode));
+                                            () ->
+                                                    pipelineManager.getCurrentPipelineSettings()
+                                                            .ledMode));
             setVisionLEDs(pipelineManager.getCurrentPipelineSettings().ledMode);
         }
 
@@ -235,10 +241,12 @@ public class VisionModule implements AutoCloseable {
         String camHostname = CameraServerJNI.getHostname();
         inputVideoStreamer =
                 new MJPGFrameConsumer(
-                        camHostname + "_Port_" + inputStreamPort + "_Input_MJPEG_Server", inputStreamPort);
+                        camHostname + "_Port_" + inputStreamPort + "_Input_MJPEG_Server",
+                        inputStreamPort);
         outputVideoStreamer =
                 new MJPGFrameConsumer(
-                        camHostname + "_Port_" + outputStreamPort + "_Output_MJPEG_Server", outputStreamPort);
+                        camHostname + "_Port_" + outputStreamPort + "_Output_MJPEG_Server",
+                        outputStreamPort);
     }
 
     private void recreateStreamResultConsumers() {
@@ -275,7 +283,9 @@ public class VisionModule implements AutoCloseable {
         }
 
         public void updateData(
-                Frame inputOutputFrame, AdvancedPipelineSettings settings, List<TrackedTarget> targets) {
+                Frame inputOutputFrame,
+                AdvancedPipelineSettings settings,
+                List<TrackedTarget> targets) {
             synchronized (frameLock) {
                 if (shouldRun && this.latestFrame != null) {
                     logger.trace("Fell behind; releasing last unused Mats");
@@ -320,7 +330,8 @@ public class VisionModule implements AutoCloseable {
                     }
                 } else if (shouldRun) {
                     try {
-                        CVPipelineResult osr = outputStreamPipeline.process(m_frame, settings, targets);
+                        CVPipelineResult osr =
+                                outputStreamPipeline.process(m_frame, settings, targets);
                         consumeResults(m_frame, targets);
                     } catch (Exception e) {
                         // Never die
@@ -373,7 +384,8 @@ public class VisionModule implements AutoCloseable {
 
     public void setFov(double fov) {
         var settables = visionSource.getSettables();
-        logger.trace(() -> "Setting " + settables.getConfiguration().nickname + ") FOV (" + fov + ")");
+        logger.trace(
+                () -> "Setting " + settables.getConfiguration().nickname + ") FOV (" + fov + ")");
 
         // Only set FOV if we have no vendor JSON, and we aren't using a PiCAM
         if (isVendorCamera()) {
@@ -401,7 +413,9 @@ public class VisionModule implements AutoCloseable {
         pipelineManager.setDriverMode(isDriverMode);
         setVisionLEDs(!isDriverMode);
         setPipeline(
-                isDriverMode ? PipelineManager.DRIVERMODE_INDEX : pipelineManager.getRequestedIndex());
+                isDriverMode
+                        ? PipelineManager.DRIVERMODE_INDEX
+                        : pipelineManager.getRequestedIndex());
         saveAndBroadcastAll();
     }
 
@@ -540,14 +554,18 @@ public class VisionModule implements AutoCloseable {
         var persistentDir =
                 ConfigProvider.getInstance()
                         .getCalibrationImageSavePathWithRes(
-                                cal.resolution, owner.visionSource.getCameraConfiguration().uniqueName);
+                                cal.resolution,
+                                owner.visionSource.getCameraConfiguration().uniqueName);
 
         for (var observation : cal.observations) {
             if (observation.snapshotDataLocation == null) continue;
 
             var target = persistentDir.resolve(observation.snapshotName);
             try {
-                Files.move(observation.snapshotDataLocation, target, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(
+                        observation.snapshotDataLocation,
+                        target,
+                        StandardCopyOption.REPLACE_EXISTING);
                 observation.snapshotDataLocation = target;
             } catch (IOException e) {
                 logger.error("Failed to move calibration snapshot image to " + target, e);
@@ -625,8 +643,10 @@ public class VisionModule implements AutoCloseable {
 
                     if (cameraQuirks.hasQuirk(CameraQuirk.AwbRedBlueGain)) {
                         // If the AWB gains are disabled for some reason, re-enable it
-                        if (pipelineSettings.cameraRedGain == -1) pipelineSettings.cameraRedGain = 11;
-                        if (pipelineSettings.cameraBlueGain == -1) pipelineSettings.cameraBlueGain = 20;
+                        if (pipelineSettings.cameraRedGain == -1)
+                            pipelineSettings.cameraRedGain = 11;
+                        if (pipelineSettings.cameraBlueGain == -1)
+                            pipelineSettings.cameraBlueGain = 20;
                         settables.setRedGain(Math.max(0, pipelineSettings.cameraRedGain));
                         settables.setBlueGain(Math.max(0, pipelineSettings.cameraBlueGain));
                     } else {
@@ -640,31 +660,33 @@ public class VisionModule implements AutoCloseable {
 
                     setVisionLEDs(pipelineSettings.ledMode);
 
-                    settables.getConfiguration().currentPipelineIndex = pipelineManager.getRequestedIndex();
+                    settables.getConfiguration().currentPipelineIndex =
+                            pipelineManager.getRequestedIndex();
                 });
 
         return true;
     }
 
     private boolean camShouldControlLEDs() {
-        // Heuristic - if the camera has a known FOV or is a piCam, assume it's in use
-        // for
-        // vision processing, and should command stuff to the LED's.
-        // TODO: Make LED control a property of the camera itself and controllable in
-        // the UI.
+        // Heuristic - if the camera has a known FOV or is a piCam, assume it's in use for vision
+        // processing, and should command stuff to the LED's.
+        // TODO: Make LED control a property of the camera itself and controllable in the UI.
         return isVendorCamera();
     }
 
     private void setVisionLEDs(boolean on) {
         if (camShouldControlLEDs()) {
-            HardwareManager.getInstance().visionLED.ifPresent((visionLED) -> visionLED.setState(on));
+            HardwareManager.getInstance()
+                    .visionLED
+                    .ifPresent((visionLED) -> visionLED.setState(on));
         }
     }
 
     public void saveModule() {
         ConfigProvider.getInstance()
                 .saveModule(
-                        getStateAsCameraConfig(), visionSource.getSettables().getConfiguration().uniqueName);
+                        getStateAsCameraConfig(),
+                        visionSource.getSettables().getConfiguration().uniqueName);
     }
 
     public void saveAndBroadcastAll() {
@@ -673,20 +695,22 @@ public class VisionModule implements AutoCloseable {
                 .publishEvent(
                         new OutgoingUIEvent<>(
                                 "fullsettings",
-                                UIPhotonConfiguration.programStateToUi(ConfigProvider.getInstance().getConfig())));
+                                UIPhotonConfiguration.programStateToUi(
+                                        ConfigProvider.getInstance().getConfig())));
     }
+
+    @Json
+    record SelectivePipelineUpdate(
+            String cameraUniqueName, Map<String, Object> mutatePipelineSettings) {}
 
     void saveAndBroadcastSelective(WsContext originContext, String propertyName, Object value) {
         logger.trace("Broadcasting PSC mutation - " + propertyName + ": " + value);
         saveModule();
 
-        Map<String, Object> map = new HashMap<>();
-        Map<String, Object> subMap = new HashMap<>();
-        subMap.put(propertyName, value);
-        map.put("mutatePipelineSettings", subMap);
-
+        var settings = Collections.singletonMap(propertyName, value);
+        var update = new SelectivePipelineUpdate(uniqueName(), settings);
         DataChangeService.getInstance()
-                .publishEvent(new OutgoingUIEvent<>("mutatePipeline", map, originContext));
+                .publishEvent(new OutgoingUIEvent<>("mutatePipeline", update, originContext));
     }
 
     public void setCameraNickname(String newName) {
@@ -717,7 +741,10 @@ public class VisionModule implements AutoCloseable {
         // a secondary feed's FOV and calibrations are its parent camera's
         var calibrationOwner = calibrationOwner();
         ret.fov =
-                (calibrationOwner != null ? calibrationOwner : this).visionSource.getSettables().getFOV();
+                (calibrationOwner != null ? calibrationOwner : this)
+                        .visionSource
+                        .getSettables()
+                        .getFOV();
         ret.isCSICamera = config.matchedCameraInfo.type() == CameraType.ZeroCopyPicam;
         ret.nickname = visionSource.getSettables().getConfiguration().nickname;
         ret.uniqueName = visionSource.getSettables().getConfiguration().uniqueName;
@@ -773,7 +800,10 @@ public class VisionModule implements AutoCloseable {
 
         ret.isFovConfigurable =
                 calibrationOwner == this
-                        && !(ConfigProvider.getInstance().getConfig().getHardwareConfig().hasPresetFOV());
+                        && !(ConfigProvider.getInstance()
+                                .getConfig()
+                                .getHardwareConfig()
+                                .hasPresetFOV());
 
         ret.isConnected = visionSource.getFrameProvider().isConnected();
         ret.hasConnected = visionSource.getFrameProvider().hasConnected();
@@ -874,9 +904,9 @@ public class VisionModule implements AutoCloseable {
     /**
      * The module that holds this camera's calibrations. A secondary feed reads its parent camera's
      * frames -- same sensor, lens and resolution -- and its pipelines use the parent's calibration
-     * (SecondaryVisionSource), so it keeps none of its own: it shows its parent's, and a calibration
-     * made, imported or removed through it changes its parent's. Null if a secondary feed's parent
-     * has no module.
+     * (SecondaryVisionSource), so it keeps none of its own: it shows its parent's, and a
+     * calibration made, imported or removed through it changes its parent's. Null if a secondary
+     * feed's parent has no module.
      */
     public VisionModule calibrationOwner() {
         if (!(visionSource.getCameraConfiguration().matchedCameraInfo
@@ -935,7 +965,20 @@ public class VisionModule implements AutoCloseable {
             return;
         }
         if (resolution != null) {
-            visionSource.getSettables().removeCalibration(resolution);
+            var settables = visionSource.getSettables();
+            var videoModes = settables.getAllVideoModes();
+            for (var pipelineSettings : pipelineManager.userPipelineSettings) {
+                if (pipelineSettings instanceof AdvancedPipelineSettings settings) {
+                    int index = settings.cameraVideoModeIndex;
+                    if (index >= 0 && index < videoModes.size()) {
+                        var mode = videoModes.get(index);
+                        if (mode.width == resolution.width && mode.height == resolution.height) {
+                            settings.solvePNPEnabled = false;
+                        }
+                    }
+                }
+            }
+            settables.removeCalibration(resolution);
         } else {
             logger.error("Got null size?");
         }

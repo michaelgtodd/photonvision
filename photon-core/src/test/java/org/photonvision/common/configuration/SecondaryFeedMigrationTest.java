@@ -31,6 +31,7 @@ import org.photonvision.common.LoadJNI;
 import org.photonvision.common.util.TestUtils;
 import org.photonvision.vision.camera.PVCameraInfo;
 import org.photonvision.vision.pipeline.AprilTagPipelineSettings;
+import org.photonvision.vision.pipeline.FiducialAlgorithm;
 
 /**
  * A 2026.3.4-format database from the Jetson bench (one GMSL head and its full-resolution secondary
@@ -57,7 +58,10 @@ public class SecondaryFeedMigrationTest {
         var cameras = config.getCameraConfigurations().values();
         assertEquals(2, cameras.size());
         var head =
-                cameras.stream().filter(c -> c.nickname.equals("gmsl-linkA")).findFirst().orElseThrow();
+                cameras.stream()
+                        .filter(c -> c.nickname.equals("gmsl-linkA"))
+                        .findFirst()
+                        .orElseThrow();
         var feed =
                 cameras.stream()
                         .filter(c -> c.nickname.equals("gmsl-linkA-full"))
@@ -73,12 +77,16 @@ public class SecondaryFeedMigrationTest {
         assertEquals(5.0, info.maxFps);
         assertEquals(HEAD_PATH + "#gmsl-linkA-full", info.uniquePath());
 
-        var headPipe = assertInstanceOf(AprilTagPipelineSettings.class, head.pipelineSettings.get(0));
+        var headPipe =
+                assertInstanceOf(AprilTagPipelineSettings.class, head.pipelineSettings.get(0));
+        assertEquals(FiducialAlgorithm.Umich, headPipe.algorithm);
         assertTrue(headPipe.gpuDetector);
         assertEquals(false, headPipe.gpuFullResolution);
         assertEquals(2, headPipe.threads);
 
-        var feedPipe = assertInstanceOf(AprilTagPipelineSettings.class, feed.pipelineSettings.get(0));
+        var feedPipe =
+                assertInstanceOf(AprilTagPipelineSettings.class, feed.pipelineSettings.get(0));
+        assertEquals(FiducialAlgorithm.Umich, feedPipe.algorithm);
         assertTrue(feedPipe.gpuDetector);
         assertTrue(feedPipe.gpuFullResolution);
         assertEquals(100, feedPipe.gpuMinBlobSize);

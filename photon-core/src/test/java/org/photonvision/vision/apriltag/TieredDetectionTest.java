@@ -49,7 +49,9 @@ public class TieredDetectionTest {
         LoadJNI.loadLibraries();
     }
 
-    /** A frame with markers of side {@code sidePx} (black border included) at the given positions. */
+    /**
+     * A frame with markers of side {@code sidePx} (black border included) at the given positions.
+     */
     public static Mat frameWithTags(Map<Integer, int[]> tags, int sidePx, double blurSigma) {
         var rng = new Random(1);
         Mat img = new Mat(H, W, CvType.CV_8UC1, new Scalar(110));
@@ -62,7 +64,12 @@ public class TieredDetectionTest {
             Mat big = new Mat();
             dict.generateImageMarker(e.getKey(), 8 * 32, big, 1);
             int quiet = 32;
-            Mat canvas = new Mat(8 * 32 + 2 * quiet, 8 * 32 + 2 * quiet, CvType.CV_8UC1, new Scalar(255));
+            Mat canvas =
+                    new Mat(
+                            8 * 32 + 2 * quiet,
+                            8 * 32 + 2 * quiet,
+                            CvType.CV_8UC1,
+                            new Scalar(255));
             big.copyTo(canvas.submat(new Rect(quiet, quiet, 8 * 32, 8 * 32)));
             int total = (int) Math.round(sidePx * 10.0 / 8.0);
             Mat small = new Mat();

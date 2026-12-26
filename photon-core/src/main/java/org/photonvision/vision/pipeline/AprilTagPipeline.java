@@ -34,33 +34,38 @@ import org.photonvision.vision.apriltag.FarFieldSearch;
 import org.photonvision.vision.apriltag.RoiTracker;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.FrameThresholdType;
-import org.photonvision.vision.pipe.CVPipe.CVPipeResult;
+import org.photonvision.vision.pipe.CVPipe;
 import org.photonvision.vision.pipe.impl.AprilTagDetectionGpuPipe;
 import org.photonvision.vision.pipe.impl.AprilTagDetectionGpuPipe.AprilTagDetectionGpuPipeParams;
-import org.photonvision.vision.pipe.impl.AprilTagDetectionPipe;
-import org.photonvision.vision.pipe.impl.AprilTagDetectionPipe.AprilTagDetectionPipeParams;
-import org.photonvision.vision.pipe.impl.AprilTagPoseEstimatorPipe;
-import org.photonvision.vision.pipe.impl.AprilTagPoseEstimatorPipe.AprilTagPoseEstimatorPipeParams;
+import org.photonvision.vision.pipe.impl.ArucoDetectionPipe;
+import org.photonvision.vision.pipe.impl.ArucoPoseEstimatorPipe;
 import org.photonvision.vision.pipe.impl.CalculateFPSPipe;
 import org.photonvision.vision.pipe.impl.MultiTargetPNPPipe;
 import org.photonvision.vision.pipe.impl.MultiTargetPNPPipe.MultiTargetPNPPipeParams;
+import org.photonvision.vision.pipe.impl.PoseEstimatorPipeParams;
+import org.photonvision.vision.pipe.impl.UmichDetectionPipe;
+import org.photonvision.vision.pipe.impl.UmichPoseEstimatorPipe;
 import org.photonvision.vision.pipeline.result.CVPipelineResult;
 import org.photonvision.vision.target.TrackedTarget;
 import org.photonvision.vision.target.TrackedTarget.TargetCalculationParameters;
+import org.wpilib.fields.Field;
 import org.wpilib.math.geometry.CoordinateSystem;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
-import org.wpilib.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
 import org.wpilib.vision.apriltag.AprilTagDetection;
-import org.wpilib.vision.apriltag.AprilTagDetector;
 import org.wpilib.vision.apriltag.AprilTagPoseEstimate;
-import org.wpilib.vision.apriltag.AprilTagPoseEstimator.Config;
 
 public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipelineSettings> {
     private static final Logger logger = new Logger(AprilTagPipeline.class, LogGroup.VisionModule);
 
-    private final AprilTagDetectionPipe aprilTagDetectionPipe = new AprilTagDetectionPipe();
+    private final UmichDetectionPipe umichDetectionPipe = new UmichDetectionPipe();
+    private final ArucoDetectionPipe arucoDetectionPipe = new ArucoDetectionPipe();
+    private final UmichPoseEstimatorPipe umichPoseEstimatorPipe = new UmichPoseEstimatorPipe();
+    private final ArucoPoseEstimatorPipe arucoPoseEstimatorPipe = new ArucoPoseEstimatorPipe();
+    private CVPipe<Frame, List<AprilTagDetection>, AprilTagPipelineSettings> detectionPipe;
+    private CVPipe<AprilTagDetection, AprilTagPoseEstimate, PoseEstimatorPipeParams>
+            poseEstimatorPipe;
     // The GPU detector (photon-gpu on a Jetson); created on first use, kept for the pipeline's life
     private AprilTagDetectionGpuPipe gpuDetectionPipe = null;
     private boolean useGpuDetector = false;
@@ -70,11 +75,9 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
     // re-detection of tags the main detector did not see.
     private FarFieldSearch farFieldSearch = null;
     private RoiTracker roiTracker = null;
-    private AprilTagDetector.QuadThresholdParameters lastQuadParams = null;
     private long tierSeq = 0;
     private long lastTierLogNanos = 0;
-    private final AprilTagPoseEstimatorPipe singleTagPoseEstimatorPipe =
-            new AprilTagPoseEstimatorPipe();
+
     private final MultiTargetPNPPipe multiTagPNPPipe = new MultiTargetPNPPipe();
     private final CalculateFPSPipe calculateFPSPipe = new CalculateFPSPipe();
 
@@ -92,54 +95,35 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
 
     @Override
     protected void setPipeParamsImpl() {
-        // Sanitize thread count - not supported to have fewer than 1 threads
+        // Sanitize thread count - not supported to have fewer than 1 threads.
         settings.threads = Math.max(1, settings.threads);
 
-        // for now, hard code tag width based on enum value
-        // From 2024 best guess is 6.5
-        double tagWidth = Units.inchesToMeters(6.5);
-        TargetModel tagModel = TargetModel.kAprilTag36h11;
-        if (settings.tagFamily == AprilTagFamily.kTag16h5) {
-            // 2023 tag, 6in
-            tagWidth = Units.inchesToMeters(6);
-            tagModel = TargetModel.kAprilTag16h5;
-        }
+        detectionPipe =
+                switch (settings.algorithm) {
+                    case Umich -> umichDetectionPipe;
+                    case Aruco -> arucoDetectionPipe;
+                };
+        detectionPipe.setParams(settings);
 
-        var config = new AprilTagDetector.Config();
-        config.numThreads = settings.threads;
-        config.refineEdges = settings.refineEdges;
-        config.quadSigma = (float) settings.blur;
-        config.quadDecimate = settings.decimate;
-
-        var quadParams = new AprilTagDetector.QuadThresholdParameters();
-        // 5 was the default minClusterPixels in WPILib prior to 2025
-        // increasing it causes detection problems when decimate > 1
-        quadParams.minClusterPixels = 5;
-        // these are the same as the values in WPILib 2025
-        // setting them here to prevent upstream changes from changing behavior of the detector
-        quadParams.maxNumMaxima = 10;
-        quadParams.criticalAngle = 45 * Math.PI / 180.0;
-        quadParams.maxLineFitMSE = 10.0f;
-        quadParams.minWhiteBlackDiff = 5;
-        quadParams.deglitch = false;
-
-        aprilTagDetectionPipe.setParams(
-                new AprilTagDetectionPipeParams(settings.tagFamily, config, quadParams));
-
-        lastQuadParams = quadParams;
-        if (settings.farFieldEnabled) {
-            if (farFieldSearch == null) farFieldSearch = new FarFieldSearch(getClass().getSimpleName());
+        // The GPU detector and the far-field tiers are UMich-family detectors: they do not apply
+        // when
+        // the ArUco algorithm is chosen.
+        boolean umich = settings.algorithm == FiducialAlgorithm.Umich;
+        var quadParams = UmichDetectionPipe.quadThresholdParameters();
+        if (umich && settings.farFieldEnabled) {
+            if (farFieldSearch == null)
+                farFieldSearch = new FarFieldSearch(getClass().getSimpleName());
             farFieldSearch.configure(
                     settings.tagFamily.getNativeName(), settings.farFieldThreads, quadParams);
         }
-        if (settings.roiTrackEnabled) {
+        if (umich && settings.roiTrackEnabled) {
             if (roiTracker == null) roiTracker = new RoiTracker();
             roiTracker.configure(settings.tagFamily.getNativeName(), 1, quadParams);
         }
 
         // GPU detector: only when asked for and the native library is installed; otherwise the
         // CPU detector above stays in use and the setting is a no-op.
-        useGpuDetector = settings.gpuDetector && GpuAprilTagJNI.isAvailable();
+        useGpuDetector = umich && settings.gpuDetector && GpuAprilTagJNI.isAvailable();
         if (useGpuDetector) {
             if (gpuDetectionPipe == null) gpuDetectionPipe = new AprilTagDetectionGpuPipe();
             gpuDetectionPipe.setParams(
@@ -154,35 +138,36 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
                             settings.gpuFullResolution));
         }
 
-        if (frameStaticProperties.cameraCalibration != null) {
-            var cameraMatrix = frameStaticProperties.cameraCalibration.getCameraIntrinsicsMat();
-            if (cameraMatrix != null && cameraMatrix.rows() > 0) {
-                var cx = cameraMatrix.get(0, 2)[0];
-                var cy = cameraMatrix.get(1, 2)[0];
-                var fx = cameraMatrix.get(0, 0)[0];
-                var fy = cameraMatrix.get(1, 1)[0];
-
-                singleTagPoseEstimatorPipe.setParams(
-                        new AprilTagPoseEstimatorPipeParams(
-                                new Config(tagWidth, fx, fy, cx, cy),
-                                frameStaticProperties.cameraCalibration,
-                                settings.numIterations));
-
-                // TODO global state ew
-                var field = ConfigProvider.getInstance().getConfig().getFieldLayout();
-                multiTagPNPPipe.setParams(
-                        new MultiTargetPNPPipeParams(frameStaticProperties.cameraCalibration, field, tagModel));
-            }
+        var calibration = frameStaticProperties.cameraCalibration;
+        var cameraMatrix = calibration == null ? null : calibration.getCameraIntrinsicsMat();
+        if (cameraMatrix == null || cameraMatrix.rows() == 0) {
+            poseEstimatorPipe = null;
+            return;
         }
+
+        boolean isTag16h5 = settings.tagFamily == AprilTagFamily.kTag16h5;
+        double tagWidth = UnitConversions.inchesToMeters(isTag16h5 ? 6 : 6.5);
+        var tagModel = isTag16h5 ? TargetModel.kAprilTag16h5 : TargetModel.kAprilTag36h11;
+        poseEstimatorPipe =
+                switch (settings.algorithm) {
+                    case Umich -> umichPoseEstimatorPipe;
+                    case Aruco -> arucoPoseEstimatorPipe;
+                };
+        poseEstimatorPipe.setParams(
+                new PoseEstimatorPipeParams(calibration, tagWidth, settings.numIterations));
+
+        var field = ConfigProvider.getInstance().getConfig().getFieldLayout();
+        multiTagPNPPipe.setParams(new MultiTargetPNPPipeParams(calibration, field, tagModel));
     }
 
     /**
-     * Tier 2 (far-field band, background) and tier 3 (ROI re-detection, this frame), merged with the
-     * main detector's results: an id re-detected at full resolution replaces the main detector's
-     * version; ids only tier 3 found are added.
+     * Tier 2 (far-field band, background) and tier 3 (ROI re-detection, this frame), merged with
+     * the main detector's results: an id re-detected at full resolution replaces the main
+     * detector's version; ids only tier 3 found are added.
      */
     private List<AprilTagDetection> runTiers(
             Frame frame, AprilTagPipelineSettings settings, List<AprilTagDetection> tier1) {
+        if (settings.algorithm != FiducialAlgorithm.Umich) return tier1;
         if (!settings.farFieldEnabled && !settings.roiTrackEnabled) return tier1;
         var grey = frame.processedImage.getMat();
         if (grey.empty()) return tier1;
@@ -192,7 +177,10 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
         if (settings.farFieldEnabled && farFieldSearch != null) {
             var band =
                     FarFieldBand.fromFractions(
-                            grey.cols(), grey.rows(), settings.farFieldBandTop, settings.farFieldBandBottom);
+                            grey.cols(),
+                            grey.rows(),
+                            settings.farFieldBandTop,
+                            settings.farFieldBandBottom);
             var cal = frameStaticProperties.cameraCalibration;
             if (settings.farFieldAutoBand && cal != null) {
                 var k = cal.getCameraIntrinsicsMat();
@@ -253,7 +241,9 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
         return merge(tier1, tier3);
     }
 
-    /** Detections from {@code fullRes} replace same-id entries of {@code base}; others are added. */
+    /**
+     * Detections from {@code fullRes} replace same-id entries of {@code base}; others are added.
+     */
     private static List<AprilTagDetection> merge(
             List<AprilTagDetection> base, List<AprilTagDetection> fullRes) {
         if (fullRes.isEmpty()) return base;
@@ -265,128 +255,97 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
         return out;
     }
 
+    /**
+     * The detections that pass the pipeline's decision margin and hamming limits, whichever
+     * detector or tier they came from. ArUco reports neither, so its detections all pass.
+     */
+    private static List<AprilTagDetection> filterDetections(
+            List<AprilTagDetection> detections, AprilTagPipelineSettings settings) {
+        if (settings.algorithm != FiducialAlgorithm.Umich) return detections;
+        var accepted = new ArrayList<AprilTagDetection>(detections.size());
+        for (var detection : detections) {
+            if (detection.getDecisionMargin() < settings.decisionMargin) continue;
+            if (detection.getHamming() > settings.hammingDist) continue;
+            accepted.add(detection);
+        }
+        return accepted;
+    }
+
     @Override
     protected CVPipelineResult process(Frame frame, AprilTagPipelineSettings settings) {
-        long sumPipeNanosElapsed = 0L;
-
         if (frame.type != FrameThresholdType.GREYSCALE) {
-            // We asked for a GREYSCALE frame, but didn't get one -- best we can do is give up
+            // We asked for a GREYSCALE frame, but didn't get one -- best we can do is give up.
             return new CVPipelineResult(frame.sequenceID, 0, 0, List.of(), frame);
         }
 
-        CVPipeResult<List<AprilTagDetection>> tagDetectionPipeResult =
+        var detectionResult =
                 useGpuDetector
                         ? gpuDetectionPipe.run(frame.processedImage)
-                        : aprilTagDetectionPipe.run(frame.processedImage);
-        sumPipeNanosElapsed += tagDetectionPipeResult.nanosElapsed;
+                        : detectionPipe.run(frame);
+        long pipeNanosElapsed = detectionResult.nanosElapsed;
+        // Everything the detectors decoded; the exposure sampler below needs the dim tags that the
+        // decision-margin filter drops.
+        var decodedDetections = runTiers(frame, settings, detectionResult.output);
+        var detections = filterDetections(decodedDetections, settings);
+        List<TrackedTarget> targetList = new ArrayList<>(detections.size());
+        var targetParams =
+                new TargetCalculationParameters(
+                        false, null, null, null, null, frameStaticProperties);
 
-        List<AprilTagDetection> detections = tagDetectionPipeResult.output;
-        detections = runTiers(frame, settings, detections);
-        List<AprilTagDetection> usedDetections = new ArrayList<>();
-        List<TrackedTarget> targetList = new ArrayList<>();
-
-        // Filter out detections based on pipeline settings
-        for (AprilTagDetection detection : detections) {
-            // TODO this should be in a pipe, not in the top level here (Matt)
-            if (detection.getDecisionMargin() < settings.decisionMargin) continue;
-            if (detection.getHamming() > settings.hammingDist) continue;
-
-            usedDetections.add(detection);
-
-            // Populate target list for multitag
-            // (TODO: Address circular dependencies. Multitag only requires corners and IDs, this should
-            // not be necessary.)
-            TrackedTarget target =
-                    new TrackedTarget(
-                            detection,
-                            null,
-                            new TargetCalculationParameters(
-                                    false, null, null, null, null, frameStaticProperties));
-
-            targetList.add(target);
+        boolean solvePNP = settings.solvePNPEnabled && poseEstimatorPipe != null;
+        if (!solvePNP || settings.doMultiTarget) {
+            for (var detection : detections) {
+                targetList.add(new TrackedTarget(detection, null, targetParams));
+            }
         }
 
-        // Do multi-tag pose estimation
         Optional<MultiTargetPNPResult> multiTagResult = Optional.empty();
-        if (settings.solvePNPEnabled && settings.doMultiTarget) {
+        if (solvePNP && settings.doMultiTarget) {
             var multiTagOutput = multiTagPNPPipe.run(targetList);
-            sumPipeNanosElapsed += multiTagOutput.nanosElapsed;
+            pipeNanosElapsed += multiTagOutput.nanosElapsed;
             multiTagResult = multiTagOutput.output;
+            targetList.forEach(TrackedTarget::release);
+            targetList.clear();
         }
 
-        // Do single-tag pose estimation
-        if (settings.solvePNPEnabled) {
-            // Clear target list that was used for multitag so we can add target transforms
-            targetList.clear();
-            // TODO global state again ew
+        if (solvePNP) {
+            var multiTag = multiTagResult.orElse(null);
             var field = ConfigProvider.getInstance().getConfig().getFieldLayout();
 
-            for (AprilTagDetection detection : usedDetections) {
-                AprilTagPoseEstimate tagPoseEstimate = null;
-                // Do single-tag estimation when "always enabled" or if a tag was not used for multitag
+            for (var detection : detections) {
+                AprilTagPoseEstimate pose = null;
                 if (settings.doSingleTargetAlways
-                        || !(multiTagResult.isPresent()
-                                && multiTagResult.get().fiducialIDsUsed.contains((short) detection.getId()))) {
-                    var poseResult = singleTagPoseEstimatorPipe.run(detection);
-                    sumPipeNanosElapsed += poseResult.nanosElapsed;
-                    tagPoseEstimate = poseResult.output;
+                        || multiTag == null
+                        || !multiTag.fiducialIDsUsed.contains((short) detection.getId())) {
+                    var poseResult = poseEstimatorPipe.run(detection);
+                    pipeNanosElapsed += poseResult.nanosElapsed;
+                    pose = poseResult.output;
+                }
+                if (pose == null && multiTag != null) {
+                    pose = estimatePoseFromField(detection.getId(), multiTag, field);
                 }
 
-                // If single-tag estimation was not done, this is a multi-target tag from the layout
-                if (tagPoseEstimate == null && multiTagResult.isPresent()) {
-                    // compute this tag's camera-to-tag transform using the multitag result
-                    var tagPose = field.getTagPose(detection.getId());
-                    if (tagPose.isPresent()) {
-                        var camToTag =
-                                new Transform3d(
-                                        new Pose3d().plus(multiTagResult.get().estimatedPose.best), tagPose.get());
-                        // match expected AprilTag coordinate system
-                        camToTag =
-                                CoordinateSystem.convert(camToTag, CoordinateSystem.NWU(), CoordinateSystem.EDN());
-                        // (AprilTag expects Z axis going into tag)
-                        camToTag =
-                                new Transform3d(
-                                        camToTag.getTranslation(),
-                                        new Rotation3d(0, Math.PI, 0).rotateBy(camToTag.getRotation()));
-                        tagPoseEstimate = new AprilTagPoseEstimate(camToTag, camToTag, 0, 0);
-                    }
-                }
-
-                // populate the target list
-                // Challenge here is that TrackedTarget functions with OpenCV Contour
-                TrackedTarget target =
-                        new TrackedTarget(
-                                detection,
-                                tagPoseEstimate,
-                                new TargetCalculationParameters(
-                                        false, null, null, null, null, frameStaticProperties));
-
-                var correctedBestPose =
-                        MathUtils.convertOpenCVtoPhotonTransform(target.getBestCameraToTarget3d());
-                var correctedAltPose =
-                        MathUtils.convertOpenCVtoPhotonTransform(target.getAltCameraToTarget3d());
-
+                var target = new TrackedTarget(detection, pose, targetParams);
                 target.setBestCameraToTarget3d(
-                        new Transform3d(correctedBestPose.getTranslation(), correctedBestPose.getRotation()));
+                        MathUtils.convertOpenCVtoPhotonTransform(target.getBestCameraToTarget3d()));
                 target.setAltCameraToTarget3d(
-                        new Transform3d(correctedAltPose.getTranslation(), correctedAltPose.getRotation()));
-
+                        MathUtils.convertOpenCVtoPhotonTransform(target.getAltCameraToTarget3d()));
                 targetList.add(target);
             }
         }
 
         if (targetList.size() > Packet.MAX_ARRAY_LEN) {
             logger.error(
-                    "We have " + targetList.size() + " targets! Arbitrarily dropping some on the floor");
+                    "We have "
+                            + targetList.size()
+                            + " targets! Arbitrarily dropping some on the floor");
             targetList = targetList.subList(0, Packet.MAX_ARRAY_LEN);
         }
 
-        var fpsResult = calculateFPSPipe.run(null);
-        var fps = fpsResult.output;
-
+        var fps = calculateFPSPipe.run(null).output;
         var result =
                 new CVPipelineResult(
-                        frame.sequenceID, sumPipeNanosElapsed, fps, targetList, multiTagResult, frame);
+                        frame.sequenceID, pipeNanosElapsed, fps, targetList, multiTagResult, frame);
 
         // Tag-aware auto exposure (TagAwareExposureController) measures the tags a few times a
         // second; only the settings say whether the camera can use it, the controller checks that.
@@ -397,11 +356,12 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
                 // Every detection that decoded cleanly, not only those past the decision-margin
                 // filter: a dim tag has a low margin, and it is exactly the one to brighten.
                 var decoded = new ArrayList<AprilTagDetection>();
-                for (var d : detections) {
+                for (var d : decodedDetections) {
                     if (d.getHamming() <= settings.hammingDist) decoded.add(d);
                 }
                 result.tagExposureSample =
-                        TagExposureSampler.sample(frame.processedImage.getMat(), decoded, settings.tagFamily);
+                        TagExposureSampler.sample(
+                                frame.processedImage.getMat(), decoded, settings.tagFamily);
             }
         }
         return result;
@@ -410,13 +370,31 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
     private static final long EXPOSURE_SAMPLE_NANOS = 100_000_000L;
     private long lastExposureSampleNanos = 0;
 
+    private static AprilTagPoseEstimate estimatePoseFromField(
+            int tagId, MultiTargetPNPResult multiTag, Field field) {
+        var tagPose = field.getTagPose(tagId);
+        if (tagPose.isEmpty()) return null;
+
+        var camToTag =
+                new Transform3d(new Pose3d().plus(multiTag.estimatedPose.best), tagPose.get());
+        // Match the UMich pose estimator's convention: EDN with tag Z pointing inward.
+        // TrackedTarget reverses the tag Z correction when it builds the OpenCV pose.
+        var detectorPose =
+                MathUtils.convertApriltagtoOpenCV(
+                        CoordinateSystem.convert(
+                                camToTag, CoordinateSystem.NWU(), CoordinateSystem.EDN()));
+        return new AprilTagPoseEstimate(detectorPose, detectorPose, 0, 0);
+    }
+
     @Override
     public void release() {
-        aprilTagDetectionPipe.release();
+        umichDetectionPipe.release();
+        arucoDetectionPipe.release();
         if (gpuDetectionPipe != null) gpuDetectionPipe.release();
         if (farFieldSearch != null) farFieldSearch.close();
         if (roiTracker != null) roiTracker.close();
-        singleTagPoseEstimatorPipe.release();
+        umichPoseEstimatorPipe.release();
+        arucoPoseEstimatorPipe.release();
         multiTagPNPPipe.release();
         calculateFPSPipe.release();
         super.release();

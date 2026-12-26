@@ -32,7 +32,7 @@ import org.wpilib.vision.apriltag.AprilTagDetection;
 
 /**
  * AprilTag detection on the GPU (Team 971's CUDA detector via photon-gpu). A drop-in for {@link
- * AprilTagDetectionPipe}: same input (a grey CVMat), same output (WPILib {@link AprilTagDetection}s
+ * UmichDetectionPipe}: same input (a grey CVMat), same output (WPILib {@link AprilTagDetection}s
  * with corners refined on the full-resolution image). The native detector is sized to the frame and
  * recreated when the frame size or the parameters change.
  *
@@ -43,7 +43,9 @@ import org.wpilib.vision.apriltag.AprilTagDetection;
  */
 public class AprilTagDetectionGpuPipe
         extends CVPipe<
-                CVMat, List<AprilTagDetection>, AprilTagDetectionGpuPipe.AprilTagDetectionGpuPipeParams>
+                CVMat,
+                List<AprilTagDetection>,
+                AprilTagDetectionGpuPipe.AprilTagDetectionGpuPipeParams>
         implements Releasable {
     private final Logger logger = new Logger(AprilTagDetectionGpuPipe.class, LogGroup.VisionModule);
 
@@ -143,7 +145,9 @@ public class AprilTagDetectionGpuPipe
         handleHeight = height;
         handleParams = params;
         logger.info(
-                (reused ? "GPU AprilTag detector shared for " : "GPU AprilTag detector created for ")
+                (reused
+                                ? "GPU AprilTag detector shared for "
+                                : "GPU AprilTag detector created for ")
                         + width
                         + "x"
                         + height

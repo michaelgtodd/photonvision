@@ -55,7 +55,8 @@ public class HardwareTest {
         try (NativeDeviceFactoryInterface deviceFactory = new DefaultDeviceFactory()) {
             Assumptions.assumeTrue(deviceFactory.getBoardInfo().isRecognised());
 
-            try (VisionLED led = new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
+            try (VisionLED led =
+                    new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
                 // Verify states can be set
                 led.setState(true);
                 assertEquals(1, deviceFactory.getGpioValue(2));
@@ -83,7 +84,8 @@ public class HardwareTest {
 
         @Test
         public void testCustomGPIO() throws IOException {
-            try (VisionLED led = new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
+            try (VisionLED led =
+                    new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
                 // Verify states can be set
                 led.setState(true);
                 assertEquals(1, deviceFactory.getGpioValue(2));
@@ -96,7 +98,8 @@ public class HardwareTest {
 
         @Test
         public void testBlink() throws InterruptedException, IOException {
-            try (VisionLED led = new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
+            try (VisionLED led =
+                    new VisionLED(deviceFactory, List.of(2, 13), false, 0, 100, 0, null)) {
                 // Verify blinking toggles between states
                 HashSet<Integer> seenValues = new HashSet<>();
                 led.blink(125, 3);
@@ -151,7 +154,8 @@ public class HardwareTest {
 
         @Test
         public void testInvalidConfigInit() {
-            // Red and green on one pin: the status LED can't be opened, so it should have been skipped
+            // Red and green on one pin: the status LED can't be opened, so it should have been
+            // skipped
             hardwareConfig.statusLEDConfig = Optional.of(rgbStatusLed(3, 3, 5));
             var log = initialize();
 
@@ -161,7 +165,8 @@ public class HardwareTest {
 
         @Test
         public void testNoStatusLedPins() {
-            // HardwareConfig.json's status LED has every pin -1, as the 202703 migration writes for a
+            // HardwareConfig.json's status LED has every pin -1, as the 202703 migration writes for
+            // a
             // config without one: that is no status LED, not one that failed
             var log = initialize();
 

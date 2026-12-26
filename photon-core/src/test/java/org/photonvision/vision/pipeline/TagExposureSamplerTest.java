@@ -41,9 +41,9 @@ public class TagExposureSamplerTest {
     }
 
     /**
-     * A 36h11-like tag, axis-aligned: an 8x8-cell black-bordered square with random data bits in the
-     * middle 6x6, inside a one-cell white border, on a mid-grey background. Returns the detection
-     * corners (the black border's outer edge).
+     * A 36h11-like tag, axis-aligned: an 8x8-cell black-bordered square with random data bits in
+     * the middle 6x6, inside a one-cell white border, on a mid-grey background. Returns the
+     * detection corners (the black border's outer edge).
      */
     private static double[] drawTag(Mat img, int x0, int y0, int cell, int white, int black) {
         var rnd = new Random(42);
@@ -54,7 +54,10 @@ public class TagExposureSamplerTest {
             for (int j = 1; j < 7; j++) {
                 if (rnd.nextBoolean()) {
                     Imgproc.rectangle(
-                            img, new Rect(x0 + i * cell, y0 + j * cell, cell, cell), new Scalar(white), -1);
+                            img,
+                            new Rect(x0 + i * cell, y0 + j * cell, cell, cell),
+                            new Scalar(white),
+                            -1);
                 }
             }
         }
@@ -88,7 +91,9 @@ public class TagExposureSamplerTest {
         var d = drawTag(img, 360, 40, 8, 252, 20);
         var s =
                 TagExposureSampler.sample(
-                        img, List.of(detection(a), detection(b), detection(d)), AprilTagFamily.kTag36h11);
+                        img,
+                        List.of(detection(a), detection(b), detection(d)),
+                        AprilTagFamily.kTag36h11);
         assertEquals(3, s.tags());
         assertEquals(160, s.tagWhite(), 0.5);
         assertEquals(252, s.maxTagWhite(), 0.5);

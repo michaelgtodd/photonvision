@@ -208,7 +208,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
         quirksToChange: data.quirksToChange,
         cameraUniqueName: cameraUniqueName
       };
-      return axios.post("/settings/camera", payload);
+      return axios.post("settings/camera", payload);
     },
     /**
      * Create a new Pipeline for the provided camera.
@@ -390,7 +390,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
       if (updateStore) {
         this.currentCameraSettings.nickname = newName;
       }
-      return axios.post("/settings/camera/setNickname", payload);
+      return axios.post("settings/camera/setNickname", payload);
     },
     /**
      * Start the 3D calibration process for the provided camera.
@@ -429,7 +429,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
      * @return HTTP request promise resolving to the computed calibration data
      */
     computeCalibration(cameraUniqueName: string = useStateStore().currentCameraUniqueName) {
-      return axios.post<CameraCalibrationResult>("/calibration/compute", {
+      return axios.post<CameraCalibrationResult>("calibration/compute", {
         cameraUniqueName: cameraUniqueName
       });
     },
@@ -439,7 +439,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
      * @return HTTP request promise to the backend
      */
     commitCalibration(cameraUniqueName: string = useStateStore().currentCameraUniqueName) {
-      return axios.post("/calibration/commit", { cameraUniqueName: cameraUniqueName });
+      return axios.post("calibration/commit", { cameraUniqueName: cameraUniqueName });
     },
     /**
      * Cancel the 3D calibration process for the provided camera.
@@ -448,7 +448,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
      * @return HTTP request promise to the backend
      */
     cancelCalibration(cameraUniqueName: string = useStateStore().currentCameraUniqueName) {
-      return axios.post("/calibration/cancel", { cameraUniqueName: cameraUniqueName });
+      return axios.post("calibration/cancel", { cameraUniqueName: cameraUniqueName });
     },
 
     importCalibrationFromData(
@@ -459,7 +459,7 @@ export const useCameraSettingsStore = defineStore("cameraSettings", {
         ...data,
         cameraUniqueName: cameraUniqueName
       };
-      return axios.post("/calibration/importFromData", payload);
+      return axios.post("calibration/importFromData", payload);
     },
     /**
      * Take a snapshot for the calibration processes

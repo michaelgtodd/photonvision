@@ -83,8 +83,8 @@ public class GpuAprilTagJNI {
     /**
      * Detect tags in an 8-bit grey image described like a cv::Mat.
      *
-     * @return detections in raw pixel coordinates; corners refined on the full-resolution image; null
-     *     if a CUDA call failed during this frame (its results are discarded; see {@link
+     * @return detections in raw pixel coordinates; corners refined on the full-resolution image;
+     *     null if a CUDA call failed during this frame (its results are discarded; see {@link
      *     #cudaFailures()})
      */
     public static native AprilTagDetection[] detect(
@@ -92,16 +92,16 @@ public class GpuAprilTagJNI {
 
     /**
      * Number of CUDA calls that have failed in this process since the library was loaded (all
-     * detectors). A healthy detector never advances it; the first few failures are printed to stderr
-     * by the native side.
+     * detectors). A healthy detector never advances it; the first few failures are printed to
+     * stderr by the native side.
      */
     public static native long cudaFailures();
 
     public static native void destroy(long handle);
 
     /**
-     * The address of libphotongpu's zero-copy capture table, for {@link V4l2LatestFrame#setGpu}. Only
-     * valid once {@link #isAvailable()} has returned true.
+     * The address of libphotongpu's zero-copy capture table, for {@link V4l2LatestFrame#setGpu}.
+     * Only valid once {@link #isAvailable()} has returned true.
      */
     public static native long captureOps();
 }

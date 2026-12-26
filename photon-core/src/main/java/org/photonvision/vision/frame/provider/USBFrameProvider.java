@@ -48,9 +48,9 @@ public class USBFrameProvider extends CpuImageProcessor {
     private long lastTime = 0;
 
     /**
-     * Y16 sources are captured newest-frame-only on cscore's own descriptor (V4l2LatestFrame) unless
-     * PHOTONVISION_Y16_LATEST_FRAME=0: cscore copies every frame it dequeues, and at sensor rates
-     * well above what the pipeline processes that copy dominated the CPU.
+     * Y16 sources are captured newest-frame-only on cscore's own descriptor (V4l2LatestFrame)
+     * unless PHOTONVISION_Y16_LATEST_FRAME=0: cscore copies every frame it dequeues, and at sensor
+     * rates well above what the pipeline processes that copy dominated the CPU.
      */
     private static final boolean Y16_LATEST_FRAME =
             !"0".equals(System.getenv("PHOTONVISION_Y16_LATEST_FRAME"));
@@ -66,7 +66,9 @@ public class USBFrameProvider extends CpuImageProcessor {
         this.cvSink = CameraServer.getVideo(this.camera);
         this.logger =
                 new Logger(
-                        USBFrameProvider.class, visionSettables.getConfiguration().nickname, LogGroup.Camera);
+                        USBFrameProvider.class,
+                        visionSettables.getConfiguration().nickname,
+                        LogGroup.Camera);
         this.cvSink.setEnabled(true);
 
         this.settables = visionSettables;
@@ -89,7 +91,8 @@ public class USBFrameProvider extends CpuImageProcessor {
         }
 
         if (m_blockForFrames) {
-            // We allocate memory so we don't fill a Mat in use by another thread (memory model is easier)
+            // We allocate memory so we don't fill a Mat in use by another thread (memory model is
+            // easier)
             var mat = new CVMat();
             // This is from wpi::nt::Now, or WPIUtilJNI.now(). The epoch from grabFrame is nS since
             // Hal::initialize was called
@@ -104,7 +107,8 @@ public class USBFrameProvider extends CpuImageProcessor {
 
             return new CapturedFrame(mat, settables.getFrameStaticProperties(), captureTimeNs);
         } else {
-            // We allocate memory so we don't fill a Mat in use by another thread (memory model is easier)
+            // We allocate memory so we don't fill a Mat in use by another thread (memory model is
+            // easier)
             // TODO - consider a frame pool
             // TODO - getCurrentVideoMode is a JNI call for us, but profiling indicates it's fast
             var cameraMode = settables.getCurrentVideoMode();
@@ -120,7 +124,10 @@ public class USBFrameProvider extends CpuImageProcessor {
             // Hal::initialize was called
             long captureTimeNs =
                     CscoreExtras.grabRawSinkFrameTimeoutLastTime(
-                            cvSink.getHandle(), frame.getNativeObj(), CSCORE_DEFAULT_FRAME_TIMEOUT, lastTime);
+                            cvSink.getHandle(),
+                            frame.getNativeObj(),
+                            CSCORE_DEFAULT_FRAME_TIMEOUT,
+                            lastTime);
             lastTime = captureTimeNs;
 
             CVMat ret;
@@ -148,10 +155,10 @@ public class USBFrameProvider extends CpuImageProcessor {
      * <p>Monochrome sensors behind a raw V4L2 capture pipeline (for instance the AR0234 heads on an
      * NVIDIA Jetson VI node) advertise Y16: one little-endian 16-bit word per pixel, MSB aligned.
      * cscore must not be asked to convert it: its Y16-to-grey conversion is a per-frame min/max
-     * stretch (cv::normalize), which would make exposure and gain meaningless for vision processing,
-     * and in 2026.x it throws a cv::Exception from inside the frame pipeline and takes the JVM down
-     * with it. So request the frame in Y16, which cscore hands over without conversion, keep the top
-     * 8 bits, and replicate to BGR for the rest of the pipeline.
+     * stretch (cv::normalize), which would make exposure and gain meaningless for vision
+     * processing, and in 2026.x it throws a cv::Exception from inside the frame pipeline and takes
+     * the JVM down with it. So request the frame in Y16, which cscore hands over without
+     * conversion, keep the top 8 bits, and replicate to BGR for the rest of the pipeline.
      */
     private CapturedFrame grabY16(VideoMode mode) {
         if (Y16_LATEST_FRAME) {
@@ -164,7 +171,10 @@ public class USBFrameProvider extends CpuImageProcessor {
             // Hal::initialize was called
             long captureTimeNs =
                     CscoreExtras.grabRawSinkFrameTimeoutLastTime(
-                            cvSink.getHandle(), frame.getNativeObj(), CSCORE_DEFAULT_FRAME_TIMEOUT, lastTime);
+                            cvSink.getHandle(),
+                            frame.getNativeObj(),
+                            CSCORE_DEFAULT_FRAME_TIMEOUT,
+                            lastTime);
             lastTime = captureTimeNs;
 
             if (captureTimeNs == 0) {
@@ -204,7 +214,10 @@ public class USBFrameProvider extends CpuImageProcessor {
             // Both go out: BGR for drawing and streaming, grey for greyscale pipelines (which
             // would otherwise convert the BGR straight back)
             return new CapturedFrame(
-                    new CVMat(bgr), new CVMat(gray), settables.getFrameStaticProperties(), captureTimeNs);
+                    new CVMat(bgr),
+                    new CVMat(gray),
+                    settables.getFrameStaticProperties(),
+                    captureTimeNs);
         }
     }
 
@@ -212,9 +225,9 @@ public class USBFrameProvider extends CpuImageProcessor {
      * The newest frame from a Y16 source, as 8-bit grey, without cscore copying every frame.
      *
      * <p>Disabling the sink stops cscore streaming (it keeps the device open, its buffers allocated
-     * and its controls working); V4l2LatestFrame then streams on that same descriptor, keeps only the
-     * newest filled buffer and converts it here. Frames the pipeline does not get to are requeued
-     * untouched.
+     * and its controls working); V4l2LatestFrame then streams on that same descriptor, keeps only
+     * the newest filled buffer and converts it here. Frames the pipeline does not get to are
+     * requeued untouched.
      */
     private CapturedFrame grabY16Latest(VideoMode mode) {
         if (latestFrame == 0) {
@@ -227,7 +240,10 @@ public class USBFrameProvider extends CpuImageProcessor {
                     && GpuAprilTagJNI.isAvailable()) {
                 boolean on = V4l2LatestFrame.setGpu(latestFrame, GpuAprilTagJNI.captureOps());
                 logger.info(
-                        "Y16: GPU conversion " + (on ? "on" : "unavailable") + " for " + camera.getPath());
+                        "Y16: GPU conversion "
+                                + (on ? "on" : "unavailable")
+                                + " for "
+                                + camera.getPath());
             }
             // Secondary feeds of this camera read the same capture.
             sharedCapture =
@@ -236,7 +252,8 @@ public class USBFrameProvider extends CpuImageProcessor {
         }
         var gray = new Mat();
         long captureTimeNs =
-                V4l2LatestFrame.grab(latestFrame, gray.getNativeObjAddr(), CSCORE_DEFAULT_FRAME_TIMEOUT);
+                V4l2LatestFrame.grab(
+                        latestFrame, gray.getNativeObjAddr(), CSCORE_DEFAULT_FRAME_TIMEOUT);
         if (captureTimeNs == 0) {
             gray.release();
             logger.error("No new Y16 frame: " + V4l2LatestFrame.lastError(latestFrame));
@@ -247,7 +264,10 @@ public class USBFrameProvider extends CpuImageProcessor {
         // snapshots draw on their own resized or converted copies (OutputStreamPipeline).
         var color = gray.submat(0, gray.rows(), 0, gray.cols());
         return new CapturedFrame(
-                new CVMat(color), new CVMat(gray), settables.getFrameStaticProperties(), captureTimeNs);
+                new CVMat(color),
+                new CVMat(gray),
+                settables.getFrameStaticProperties(),
+                captureTimeNs);
     }
 
     private String sharedPath() {

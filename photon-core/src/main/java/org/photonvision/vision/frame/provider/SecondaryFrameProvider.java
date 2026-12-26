@@ -41,7 +41,8 @@ public class SecondaryFrameProvider extends CpuImageProcessor {
     private long nextDueNanos = 0;
     private boolean everConnected = false;
 
-    public SecondaryFrameProvider(String parentPath, double maxFps, VisionSourceSettables settables) {
+    public SecondaryFrameProvider(
+            String parentPath, double maxFps, VisionSourceSettables settables) {
         this.parentPath = parentPath;
         this.maxFps = maxFps;
         this.settables = settables;
@@ -72,7 +73,8 @@ public class SecondaryFrameProvider extends CpuImageProcessor {
                 logger.info("Reading " + parentPath + "'s capture as reader " + reader);
             }
             var gray = new Mat();
-            long timeNs = V4l2LatestFrame.grabFor(capture.handle, reader, gray.getNativeObjAddr(), 1.0);
+            long timeNs =
+                    V4l2LatestFrame.grabFor(capture.handle, reader, gray.getNativeObjAddr(), 1.0);
             if (timeNs == 0) {
                 gray.release();
                 return empty();
@@ -81,7 +83,10 @@ public class SecondaryFrameProvider extends CpuImageProcessor {
             // monochrome: the "colour" image is a second header on the grey pixels
             var color = gray.submat(0, gray.rows(), 0, gray.cols());
             return new CapturedFrame(
-                    new CVMat(color), new CVMat(gray), settables.getFrameStaticProperties(), timeNs);
+                    new CVMat(color),
+                    new CVMat(gray),
+                    settables.getFrameStaticProperties(),
+                    timeNs);
         } finally {
             capture.lock.readLock().unlock();
         }

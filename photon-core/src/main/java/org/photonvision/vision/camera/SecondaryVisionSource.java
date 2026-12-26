@@ -40,7 +40,8 @@ public class SecondaryVisionSource extends VisionSource {
 
     public SecondaryVisionSource(CameraConfiguration cameraConfiguration) {
         super(cameraConfiguration);
-        if (!(cameraConfiguration.matchedCameraInfo instanceof PVCameraInfo.PVSecondaryFeedInfo info)) {
+        if (!(cameraConfiguration.matchedCameraInfo
+                instanceof PVCameraInfo.PVSecondaryFeedInfo info)) {
             throw new IllegalArgumentException(
                     "Not a secondary feed: " + cameraConfiguration.matchedCameraInfo);
         }
@@ -85,7 +86,8 @@ public class SecondaryVisionSource extends VisionSource {
         private final String parentPath;
         private final int fps;
 
-        SecondarySettables(CameraConfiguration cameraConfiguration, String parentPath, double maxFps) {
+        SecondarySettables(
+                CameraConfiguration cameraConfiguration, String parentPath, double maxFps) {
             super(cameraConfiguration);
             this.parentPath = parentPath;
             this.fps = (int) Math.max(1, Math.round(maxFps));

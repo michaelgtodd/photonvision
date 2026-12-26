@@ -42,9 +42,12 @@ import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.util.TimedTaskManager;
 import org.photonvision.raspi.LibCameraJNI;
+import org.photonvision.vision.camera.CameraQuirk;
 import org.photonvision.vision.camera.CameraType;
 import org.photonvision.vision.camera.FileVisionSource;
 import org.photonvision.vision.camera.PVCameraInfo;
+import org.photonvision.vision.camera.PVCameraInfo.PVUsbCameraInfo;
+import org.photonvision.vision.camera.QuirkyCamera;
 import org.photonvision.vision.camera.SecondaryVisionSource;
 import org.photonvision.vision.camera.USBCameras.USBCameraSource;
 import org.photonvision.vision.camera.csi.LibcameraGpuSource;
@@ -78,6 +81,7 @@ public class VisionSourceManager implements AutoCloseable {
     public static class VisionSourceManagerState {
         public List<UICameraConfiguration> disabledConfigs;
         public List<PVCameraInfo> allConnectedCameras;
+        public List<String> completelyBrokenCameraUniquePaths;
     }
 
     // Map of (unique name) -> (all CameraConfigurations) that have been registered
@@ -101,29 +105,34 @@ public class VisionSourceManager implements AutoCloseable {
 
         final HashMap<String, CameraConfiguration> deserializedConfigs = new HashMap<>();
 
-        // 1. Verify all camera unique names are unique and paths/types are unique for paranoia. This
-        // seems redundant, consider deleting
+        // 1. Verify all camera unique names are unique and paths/types are unique for paranoia.
+        // This seems redundant, consider deleting
         for (var config : configs) {
             Predicate<PVCameraInfo> checkDuplicateCamera =
                     (other) ->
                             (other.type().equals(config.matchedCameraInfo.type())
-                                    && other.uniquePath().equals(config.matchedCameraInfo.uniquePath()));
+                                    && other.uniquePath()
+                                            .equals(config.matchedCameraInfo.uniquePath()));
 
             if (deserializedConfigs.containsKey(config.uniqueName)) {
                 logger.error(
-                        "Duplicate unique name for config " + config.uniqueName + " -- not overwriting");
+                        "Duplicate unique name for config "
+                                + config.uniqueName
+                                + " -- not overwriting");
             } else if (deserializedConfigs.values().stream()
                     .map(it -> it.matchedCameraInfo)
                     .anyMatch(checkDuplicateCamera)) {
                 logger.error(
-                        "Duplicate camera type & path for config " + config.uniqueName + " -- not overwriting");
+                        "Duplicate camera type & path for config "
+                                + config.uniqueName
+                                + " -- not overwriting");
             } else {
                 deserializedConfigs.put(config.uniqueName, config);
             }
         }
 
-        // 2. create sources -> VMMs for all active cameras and add to our VMM. We don't care about if
-        // the underlying device is currently connected or not.
+        // 2. create sources -> VMMs for all active cameras and add to our VMM. We don't care if the
+        // underlying device is currently connected or not.
         deserializedConfigs.values().stream()
                 .filter(it -> !it.deactivated)
                 .map(this::loadVisionSourceFromCamConfig)
@@ -159,11 +168,14 @@ public class VisionSourceManager implements AutoCloseable {
         if (vmm.getModules().stream()
                 .anyMatch(
                         module ->
-                                module
-                                        .getCameraConfiguration()
+                                module.getCameraConfiguration()
                                         .matchedCameraInfo
                                         .uniquePath()
-                                        .equals(deactivatedConfig.get().matchedCameraInfo.uniquePath()))) {
+                                        .equals(
+                                                deactivatedConfig
+                                                        .get()
+                                                        .matchedCameraInfo
+                                                        .uniquePath()))) {
             logger.error(
                     "Camera unique-path already in use by active VisionModule! Cannot reactivate "
                             + deactivatedConfig.get().nickname);
@@ -171,7 +183,10 @@ public class VisionSourceManager implements AutoCloseable {
 
         // transform the camera info all the way to a VisionModule and then start it
         var created =
-                deactivatedConfig.map(this::loadVisionSourceFromCamConfig).map(vmm::addSource).isPresent();
+                deactivatedConfig
+                        .map(this::loadVisionSourceFromCamConfig)
+                        .map(vmm::addSource)
+                        .isPresent();
 
         if (!created) {
             // Couldn't create a VM for this config - restore state
@@ -183,7 +198,8 @@ public class VisionSourceManager implements AutoCloseable {
                 .publishEvent(
                         new OutgoingUIEvent<>(
                                 "fullsettings",
-                                UIPhotonConfiguration.programStateToUi(ConfigProvider.getInstance().getConfig())));
+                                UIPhotonConfiguration.programStateToUi(
+                                        ConfigProvider.getInstance().getConfig())));
 
         pushUiUpdate();
 
@@ -196,17 +212,22 @@ public class VisionSourceManager implements AutoCloseable {
      * @param cameraInfo
      */
     public synchronized boolean assignUnmatchedCamera(PVCameraInfo cameraInfo) {
+        if (getCameraQuirks(cameraInfo).hasQuirk(CameraQuirk.CompletelyBroken)) {
+            logger.error("Camera is not supported for PhotonVision; cannot assign " + cameraInfo);
+            return false;
+        }
+
         // Check if the camera is already in use by another module
         if (vmm.getModules().stream()
                 .anyMatch(
                         module ->
-                                module
-                                        .getCameraConfiguration()
+                                module.getCameraConfiguration()
                                         .matchedCameraInfo
                                         .uniquePath()
                                         .equals(cameraInfo.uniquePath()))) {
             logger.error(
-                    "Camera unique-path already in use by active VisionModule! Cannot add " + cameraInfo);
+                    "Camera unique-path already in use by active VisionModule! Cannot add "
+                            + cameraInfo);
             return false;
         }
 
@@ -218,7 +239,8 @@ public class VisionSourceManager implements AutoCloseable {
                 .publishEvent(
                         new OutgoingUIEvent<>(
                                 "fullsettings",
-                                UIPhotonConfiguration.programStateToUi(ConfigProvider.getInstance().getConfig())));
+                                UIPhotonConfiguration.programStateToUi(
+                                        ConfigProvider.getInstance().getConfig())));
 
         pushUiUpdate();
 
@@ -226,8 +248,8 @@ public class VisionSourceManager implements AutoCloseable {
     }
 
     /**
-     * The name a camera's secondary feed takes when the camera is renamed from oldName to newName: a
-     * feed named oldName plus a suffix that starts with anything but a letter or digit (as in
+     * The name a camera's secondary feed takes when the camera is renamed from oldName to newName:
+     * a feed named oldName plus a suffix that starts with anything but a letter or digit (as in
      * gmsl-linkA-full) keeps the suffix. Null for a feed with a name of its own.
      */
     static String followingFeedName(String feedName, String oldName, String newName) {
@@ -241,7 +263,8 @@ public class VisionSourceManager implements AutoCloseable {
      * Renames the secondary feeds of the camera at parentPath along with it (followingFeedName),
      * deactivated ones included. A feed whose new name another camera already has keeps its name.
      */
-    public synchronized void renameSecondaryFeeds(String parentPath, String oldName, String newName) {
+    public synchronized void renameSecondaryFeeds(
+            String parentPath, String oldName, String newName) {
         var taken = new ArrayList<String>();
         vmm.getModules().forEach(it -> taken.add(it.getCameraConfiguration().nickname));
         disabledCameraConfigs.values().forEach(it -> taken.add(it.nickname));
@@ -259,14 +282,25 @@ public class VisionSourceManager implements AutoCloseable {
                 continue;
             }
             if (taken.contains(name)) {
-                logger.warn("Secondary feed " + config.nickname + " keeps its name: " + name + " is taken");
+                logger.warn(
+                        "Secondary feed "
+                                + config.nickname
+                                + " keeps its name: "
+                                + name
+                                + " is taken");
                 continue;
             }
             logger.info(
-                    "Renaming secondary feed " + config.nickname + " to " + name + " with its camera");
+                    "Renaming secondary feed "
+                            + config.nickname
+                            + " to "
+                            + name
+                            + " with its camera");
             taken.add(name);
             var module =
-                    vmm.getModules().stream().filter(it -> it.getCameraConfiguration() == config).findFirst();
+                    vmm.getModules().stream()
+                            .filter(it -> it.getCameraConfiguration() == config)
+                            .findFirst();
             if (module.isPresent()) {
                 module.get().setCameraNickname(name);
             } else {
@@ -288,7 +322,8 @@ public class VisionSourceManager implements AutoCloseable {
                 .publishEvent(
                         new OutgoingUIEvent<>(
                                 "fullsettings",
-                                UIPhotonConfiguration.programStateToUi(ConfigProvider.getInstance().getConfig())));
+                                UIPhotonConfiguration.programStateToUi(
+                                        ConfigProvider.getInstance().getConfig())));
         pushUiUpdate();
 
         return config != null;
@@ -327,8 +362,22 @@ public class VisionSourceManager implements AutoCloseable {
         ret.allConnectedCameras = filterAllowedDevices(getConnectedCameras());
         ret.disabledConfigs =
                 disabledCameraConfigs.values().stream().map(it -> it.toUiConfig()).toList();
+        ret.completelyBrokenCameraUniquePaths = new ArrayList<>();
+        for (var camera : ret.allConnectedCameras) {
+            if (getCameraQuirks(camera).hasQuirk(CameraQuirk.CompletelyBroken)) {
+                ret.completelyBrokenCameraUniquePaths.add(camera.uniquePath());
+            }
+        }
 
         return ret;
+    }
+
+    private static QuirkyCamera getCameraQuirks(PVCameraInfo camera) {
+        if (camera instanceof PVUsbCameraInfo usbCamera) {
+            return QuirkyCamera.getQuirkyCamera(
+                    usbCamera.vendorId, usbCamera.productId, camera.name());
+        }
+        return QuirkyCamera.getQuirkyCamera(-1, -1, camera.name());
     }
 
     protected void pushUiUpdate() {
@@ -356,8 +405,8 @@ public class VisionSourceManager implements AutoCloseable {
                     .forEach(cameraInfos::add);
         }
 
-        // FileVisionSources are a bit quirky. They aren't enumerated by the above, but I still want my
-        // UI to look like it ought to work
+        // FileVisionSources are a bit quirky. They aren't enumerated by the above, but I still want
+        // my UI to look like it ought to work
         vmm.getModules().stream()
                 .map(it -> it.getCameraConfiguration().matchedCameraInfo)
                 .filter(info -> info instanceof PVCameraInfo.PVFileCameraInfo)
@@ -381,9 +430,9 @@ public class VisionSourceManager implements AutoCloseable {
         // mismatches
         for (VisionModule module : vmm.getModules()) {
             PVCameraInfo matchedCameraInfo = module.getCameraConfiguration().matchedCameraInfo;
-            // We use unique paths to determine if the module has a camera in the port. If no unique path
-            // is found that matches the module, it's removed from the mismatched set as a disconnected
-            // camera cannot be mismatched.
+            // We use unique paths to determine if the module has a camera in the port. If no unique
+            // path is found that matches the module, it's removed from the mismatched set since a
+            // disconnected camera cannot be mismatched.
             if (!cameraInfos.stream()
                     .map(PVCameraInfo::uniquePath)
                     .toList()
@@ -475,7 +524,11 @@ public class VisionSourceManager implements AutoCloseable {
             boolean valid = false;
             if (deviceBlacklist.contains(device.name())) {
                 logger.trace(
-                        "Skipping blacklisted device: \"" + device.name() + "\" at \"" + device.path() + "\"");
+                        "Skipping blacklisted device: \""
+                                + device.name()
+                                + "\" at \""
+                                + device.path()
+                                + "\"");
             } else if (device instanceof PVCameraInfo.PVUsbCameraInfo usbDevice) {
                 if (usbDevice.otherPaths.length == 0
                         && platform.osType == OSType.LINUX
@@ -485,7 +538,8 @@ public class VisionSourceManager implements AutoCloseable {
                                     + device.name()
                                     + "\" at \""
                                     + device.path());
-                } else if (Arrays.stream(usbDevice.otherPaths).anyMatch(it -> it.contains("csi-video"))
+                } else if (Arrays.stream(usbDevice.otherPaths)
+                                .anyMatch(it -> it.contains("csi-video"))
                         || usbDevice.name().equals("unicam")) {
                     logger.trace(
                             "Skipping CSI device from CSCore: \""
@@ -502,7 +556,11 @@ public class VisionSourceManager implements AutoCloseable {
             if (valid) {
                 filteredDevices.add(device);
                 logger.trace(
-                        "Adding local video device - \"" + device.name() + "\" at \"" + device.path() + "\"");
+                        "Adding local video device - \""
+                                + device.name()
+                                + "\" at \""
+                                + device.path()
+                                + "\"");
             }
         }
         return filteredDevices;
@@ -513,13 +571,14 @@ public class VisionSourceManager implements AutoCloseable {
      * CameraConfiguration}'s matchedCameraInfo. We depend on the underlying {@link VisionSource} to
      * be robust to disconnected sources at boot
      *
-     * <p>Verify that nickname is unique within the set of deserialized camera configurations, adding
-     * random characters if this isn't the case
+     * <p>Verify that nickname is unique within the set of deserialized camera configurations,
+     * adding random characters if this isn't the case
      */
     protected VisionSource loadVisionSourceFromCamConfig(CameraConfiguration configuration) {
         logger.debug("Creating VisionSource for " + configuration.toShortString());
 
-        // First, make sure that nickname is globally unique since we use the nickname in NetworkTables.
+        // First, make sure that nickname is globally unique since we use the nickname in
+        // NetworkTables.
         // "Just one more source of truth bro it'll real this time I promise"
         var currentNicknames = new ArrayList<String>();
         this.disabledCameraConfigs.values().stream()

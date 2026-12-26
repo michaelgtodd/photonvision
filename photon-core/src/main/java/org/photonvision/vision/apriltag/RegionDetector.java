@@ -86,8 +86,8 @@ public class RegionDetector implements AutoCloseable {
     }
 
     /**
-     * Detect in an image that is itself a region of a frame whose top-left corner sits at (x0, y0) in
-     * the frame; results are in full-frame coordinates.
+     * Detect in an image that is itself a region of a frame whose top-left corner sits at (x0, y0)
+     * in the frame; results are in full-frame coordinates.
      */
     public List<AprilTagDetection> detectRegionImage(Mat region, int x0, int y0, double upsample) {
         Mat input = region;
@@ -112,7 +112,8 @@ public class RegionDetector implements AutoCloseable {
     }
 
     /** Translate (and un-scale) a detection made on a region back into full-frame coordinates. */
-    public static AprilTagDetection mapToFrame(AprilTagDetection d, double x0, double y0, double s) {
+    public static AprilTagDetection mapToFrame(
+            AprilTagDetection d, double x0, double y0, double s) {
         double inv = 1.0 / s;
         double[] c = d.getCorners();
         double[] corners = new double[8];
@@ -141,7 +142,8 @@ public class RegionDetector implements AutoCloseable {
     }
 
     private static boolean sameQuadParams(
-            AprilTagDetector.QuadThresholdParameters a, AprilTagDetector.QuadThresholdParameters b) {
+            AprilTagDetector.QuadThresholdParameters a,
+            AprilTagDetector.QuadThresholdParameters b) {
         return a.minClusterPixels == b.minClusterPixels
                 && a.maxNumMaxima == b.maxNumMaxima
                 && a.criticalAngle == b.criticalAngle

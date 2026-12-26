@@ -18,6 +18,7 @@
 package org.photonvision.vision.pipeline;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -97,6 +98,38 @@ public class AprilTagTieredPipelineTest {
             got = ids(pipeline.run(provider.get(), QuirkyCamera.DefaultCamera));
             assertEquals(Set.of(3, 21), got);
         }
+        pipeline.release();
+        Files.deleteIfExists(png);
+    }
+
+    /**
+     * The decision margin decides which tags are reported, not which ones the auto exposure sees: a
+     * dim tag has a low margin, and it is the one to brighten.
+     */
+    @Test
+    public void rejectedTagStillReachesTheExposureSampler() throws Exception {
+        var png = Files.createTempFile("margin", ".png");
+        Imgcodecs.imwrite(
+                png.toString(),
+                TieredDetectionTest.frameWithTags(Map.of(3, new int[] {300, 200}), 60, 0.6));
+
+        var pipeline = new AprilTagPipeline();
+        var s = pipeline.getSettings();
+        s.tagFamily = AprilTagFamily.kTag36h11;
+        s.threads = 2;
+        s.solvePNPEnabled = false;
+        s.cameraAutoExposure = true;
+        s.cameraTagAwareExposure = true;
+        s.decisionMargin = Integer.MAX_VALUE;
+
+        var provider = new FileFrameProvider(png, 100, 30);
+        provider.requestFrameThresholdType(pipeline.getThresholdType());
+        var result = pipeline.run(provider.get(), QuirkyCamera.DefaultCamera);
+
+        assertEquals(Set.of(), ids(result), "the margin filter rejects the tag");
+        assertNotNull(result.tagExposureSample);
+        assertEquals(1, result.tagExposureSample.tags());
+
         pipeline.release();
         Files.deleteIfExists(png);
     }

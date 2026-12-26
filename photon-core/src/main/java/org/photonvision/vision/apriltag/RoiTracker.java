@@ -67,7 +67,11 @@ public class RoiTracker implements AutoCloseable {
      * @return re-detections made on this frame for ids not in {@code seen}, full-frame coordinates
      */
     public List<AprilTagDetection> update(
-            Mat grey, long seq, List<AprilTagDetection> seen, List<AprilTagDetection> seeds, Params p) {
+            Mat grey,
+            long seq,
+            List<AprilTagDetection> seen,
+            List<AprilTagDetection> seeds,
+            Params p) {
         // Tags the GPU tier saw need no help; remember where they are.
         var seenIds = new HashMap<Integer, AprilTagDetection>();
         for (var d : seen) {
@@ -85,7 +89,8 @@ public class RoiTracker implements AutoCloseable {
             if (!seenIds.containsKey(e.getKey())) candidates.add(e);
         }
         candidates.sort(
-                Comparator.comparingLong((Map.Entry<Integer, Track> e) -> -e.getValue().lastSeenSeq));
+                Comparator.comparingLong(
+                        (Map.Entry<Integer, Track> e) -> -e.getValue().lastSeenSeq));
 
         var out = new LinkedHashMap<Integer, AprilTagDetection>();
         int rois = 0;
