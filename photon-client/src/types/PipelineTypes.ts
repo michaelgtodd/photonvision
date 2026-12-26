@@ -18,7 +18,8 @@ export enum PipelineType {
  */
 export enum FiducialAlgorithm {
   Umich,
-  Aruco
+  Aruco,
+  Napa
 }
 
 export enum AprilTagFamily {
@@ -330,6 +331,10 @@ export interface AprilTagPipelineSettings extends PipelineSettings {
   useAruco3: boolean;
   aruco3MinMarkerSideRatio: number;
   aruco3MinCanonicalImgSide: number;
+
+  // NAPA fields (used when algorithm === FiducialAlgorithm.Napa)
+  napaMinTagPx: number;
+  napaFitTagEdges: boolean;
 }
 export type ConfigurableAprilTagPipelineSettings = Partial<
   Omit<AprilTagPipelineSettings, "pipelineType" | "hammingDist" | "debug">
@@ -384,7 +389,9 @@ export const DefaultAprilTagPipelineSettings: AprilTagPipelineSettings = {
   refineMinErrorPx: 0.005,
   useAruco3: false,
   aruco3MinMarkerSideRatio: 0.02,
-  aruco3MinCanonicalImgSide: 32
+  aruco3MinCanonicalImgSide: 32,
+  napaMinTagPx: 22,
+  napaFitTagEdges: false
 };
 
 export interface ObjectDetectionPipelineSettings extends PipelineSettings {

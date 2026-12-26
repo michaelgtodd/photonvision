@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.opencv.imgcodecs.Imgcodecs;
 import org.photonvision.common.LoadJNI;
 import org.photonvision.common.configuration.ConfigProvider;
@@ -106,8 +108,10 @@ public class AprilTagTieredPipelineTest {
      * The decision margin decides which tags are reported, not which ones the auto exposure sees: a
      * dim tag has a low margin, and it is the one to brighten.
      */
-    @Test
-    public void rejectedTagStillReachesTheExposureSampler() throws Exception {
+    @ParameterizedTest
+    @EnumSource(names = {"Umich", "Napa"})
+    public void rejectedTagStillReachesTheExposureSampler(FiducialAlgorithm algorithm)
+            throws Exception {
         var png = Files.createTempFile("margin", ".png");
         Imgcodecs.imwrite(
                 png.toString(),
@@ -115,6 +119,7 @@ public class AprilTagTieredPipelineTest {
 
         var pipeline = new AprilTagPipeline();
         var s = pipeline.getSettings();
+        s.algorithm = algorithm;
         s.tagFamily = AprilTagFamily.kTag36h11;
         s.threads = 2;
         s.solvePNPEnabled = false;
