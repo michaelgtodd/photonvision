@@ -6,7 +6,7 @@
 VERSION       like v2027.0.0-ck.1
 BUILD_OUTPUT  a folder for each build computer, with what "publish -PcopyOfflineArtifacts" left in its build/outputs:
               maven-Linux, maven-Systemcore, maven-macOS, maven-Windows and maven-Windows Arm
-SITE          a new folder: maven/ with the libraries, and PhotonLibCK.json, the only file that a robot project needs
+SITE          a new folder: maven/ with the libraries, and photonlib.json, the only file that a robot project needs
 --wpilib      where CameraServer.json and AprilTag.json are. Without it, they come from WPILib's repository
 
 It stops if a file is missing or damaged.
@@ -22,8 +22,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = "PhotonLibCK"
-UUID = "57da0b14-49b7-4731-b497-f394875689f3"  # not PhotonVision's, so that no update replaces this library with theirs
+NAME = "photonlib"  # like PhotonVision's, also the file: a robot project has one or the other
+# Not PhotonVision's. VS Code finds updates by uuid, and "Update all" would put their next release over this library without asking.
+UUID = "57da0b14-49b7-4731-b497-f394875689f3"
 OWNER, REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "michaelgtodd/photonvision").split("/")
 SITE_URL = f"https://{OWNER}.github.io/{REPOSITORY}"
 # Each computer also builds jars, headers and poms, and those have the build date in them. So all of these come from one.
@@ -45,10 +46,10 @@ def vendordep(version, wpilib):
     text = (ROOT / "photon-lib/src/generate/photonlib.json.in").read_text()
     dep = json.loads(text.replace("${photon_version}", version).replace("${wpilib_version}", wpilib_version))
     theirs = dep["uuid"]
-    dep.update(fileName=f"{NAME}.json", name=NAME, uuid=UUID, mavenUrls=[f"{SITE_URL}/maven"], jsonUrl=f"{SITE_URL}/{NAME}.json")
-    # Both together would be two versions of the same classes.
-    dep["conflictsWith"] = [{"uuid": theirs, "errorMessage": f"{NAME} replaces PhotonVision's photonlib. Keep only one of the two files in vendordeps.",
-                             "offlineFileName": "photonlib.json"}]
+    dep.update(uuid=UUID, mavenUrls=[f"{SITE_URL}/maven"], jsonUrl=f"{SITE_URL}/{NAME}.json")
+    # For a project that has theirs under another file name. Without this, Gradle takes one of the two and says nothing.
+    dep["conflictsWith"] = [{"uuid": theirs, "errorMessage": "There are two PhotonLib files in vendordeps. Keep only one.",
+                             "offlineFileName": f"{NAME}.json"}]
     # PhotonVision's file asks for two more files from WPILib. What they name is put in here, so that this one is enough.
     for name in ("CameraServer", "AprilTag"):
         needed = wpilib_file(name, wpilib)
@@ -107,8 +108,8 @@ def main():
     parser.add_argument("site", type=Path)
     parser.add_argument("--wpilib", type=Path)
     args = parser.parse_args()
-    if not re.fullmatch(r"v20\d\d\.\d+\.\d+-ck\.\d+", args.version):
-        raise SystemExit(f"{args.version}: a version is like v2027.0.0-ck.1")
+    if not re.fullmatch(r"v20\d\d\.\d+\.\d+-ck\.\d", args.version):
+        raise SystemExit(f"{args.version}: a version is like v2027.0.0-ck.1. After ck.9 comes v2027.0.1-ck.1, because VS Code takes ck.10 for older than ck.9")
     dep = vendordep(args.version, args.wpilib)
     files = {f: args.output / f"maven-{computer}" / "maven" / f for f, computer in libraries(dep, args.version)}
     wrong = [f"{file}: {what}" for file in files.values() if (what := problem(file, args.version))]

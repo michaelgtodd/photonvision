@@ -1,9 +1,14 @@
-# PhotonLibCK
+# PhotonLib from this fork
 
-PhotonLib from this fork, for robot projects. Robot code is the same as with PhotonVision's own PhotonLib. Use only one of the two.
+For robot projects. It has the same name, file and code as PhotonVision's own PhotonLib, but comes from another address. The version
+says which one a project has: ours end in `-ck.` and a number.
 
-- **Java and C++**: in VS Code, "Install new libraries (online)" with `https://michaelgtodd.github.io/photonvision/PhotonLibCK.json`
+- **Java and C++**: in VS Code, "Install new libraries (online)" with `https://michaelgtodd.github.io/photonvision/photonlib.json`.
+  It takes the place of PhotonVision's `photonlib.json`.
 - **Python**: the `.whl` file of a [release](https://github.com/michaelgtodd/photonvision/releases)
+
+Updates in VS Code only find versions of this fork. But installing PhotonVision's own PhotonLib, from the list or by its address,
+overwrites the file without a warning. If the version in `vendordeps/photonlib.json` has no `-ck.`, install this one again.
 
 **Ignore poses until time sync runs.** Before that, in Java and C++, a result's time is on the camera board's clock and not on the
 robot's. Use a result only if `result.metadata.timeSinceLastPong` is below 5 seconds (it is in nanoseconds, and a huge number before
@@ -18,5 +23,6 @@ PhotonLib also shows an alert and a warning, "is not connected to the TimeSyncSe
 
 ## Publishing a version
 
-Actions > Vendordep > Run workflow, on `main`, with a version like `v2027.0.0-ck.1`. GitHub Pages must be on, with the source
+Actions > Vendordep > Run workflow, on `main`, with a version like `v2027.0.0-ck.1`. After `ck.9` comes
+`v2027.0.1-ck.1`: VS Code takes `ck.10` for older than `ck.9`. GitHub Pages must be on, with the source
 "GitHub Actions". If the last job fails, choose "Re-run failed jobs": it goes on where it stopped. A published version never changes.

@@ -88,7 +88,7 @@ jobs:
           name: site
           path: |
             photonlib-*.zip
-            site/PhotonLibCK.json
+            site/photonlib.json
             site/python/*.whl
           retention-days: 7
 
@@ -116,8 +116,8 @@ jobs:
           name: site
           path: new
       # If something fails from here on, "Re-run failed jobs" goes on with the same files.
-      - run: python3 vendordep/release.py "$VERSION" new/*.zip new/site/PhotonLibCK.json new/site/python/*.whl
-      # From old to new, so that PhotonLibCK.json is the newest version's.
+      - run: python3 vendordep/release.py "$VERSION" new/*.zip new/site/photonlib.json new/site/python/*.whl
+      # From old to new, so that photonlib.json is the newest version's.
       - run: |
           mkdir pages all
           gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName | select(startswith("photonlib-v"))' | sort -V > versions
