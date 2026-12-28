@@ -26,3 +26,6 @@ PhotonLib also shows an alert and a warning, "is not connected to the TimeSyncSe
 Actions > Vendordep > Run workflow, on `main`, with a version like `v2027.0.0-ck.1`. After `ck.9` comes
 `v2027.0.1-ck.1`: VS Code takes `ck.10` for older than `ck.9`. GitHub Pages must be on, with the source
 "GitHub Actions". If the last job fails, choose "Re-run failed jobs": it goes on where it stopped. A published version never changes.
+
+If no push starts anything: GitHub sometimes stops workflows in forks without telling the owner, and its settings still say Actions is
+on. The Actions page only shows the notice and the button to turn them back on once all old workflow runs are deleted.
