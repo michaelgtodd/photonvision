@@ -92,8 +92,8 @@ TEST_CASE("PhotonPoseEstimatorTest LowestAmbiguityStrategy", "[poseest]") {
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(11));
+      photon::PhotonPipelineMetadata{0, 11'000'000'000, 11'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, wpi::math::Transform3d{});
 
@@ -139,8 +139,8 @@ TEST_CASE("PhotonPoseEstimatorTest LowestAmbiguityIgnoresNonFiducialTargets",
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(11));
+      photon::PhotonPipelineMetadata{0, 11'000'000'000, 11'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, wpi::math::Transform3d{});
 
@@ -203,8 +203,8 @@ TEST_CASE("PhotonPoseEstimatorTest ClosestToCameraHeightStrategy",
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(17_s);
+      photon::PhotonPipelineMetadata{0, 17'000'000'000, 17'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {{0_m, 0_m, 4_m}, {}});
 
@@ -258,8 +258,8 @@ TEST_CASE("PhotonPoseEstimatorTest ClosestToReferencePoseStrategy",
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(17));
+      photon::PhotonPipelineMetadata{0, 17'000'000'000, 17'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {});
 
@@ -314,8 +314,8 @@ TEST_CASE("PhotonPoseEstimatorTest ClosestToLastPose", "[poseest]") {
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(17));
+      photon::PhotonPipelineMetadata{0, 17'000'000'000, 17'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {});
 
@@ -353,9 +353,8 @@ TEST_CASE("PhotonPoseEstimatorTest ClosestToLastPose", "[poseest]") {
           0.4, corners, detectedCorners}};
 
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targetsThree,
-      std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(21));
+      photon::PhotonPipelineMetadata{0, 21'000'000'000, 21'000'000'000, 1000},
+      targetsThree, std::nullopt}};
 
   for (const auto& result : cameraOne.GetAllUnreadResults()) {
     estimatedPose = estimator.EstimateClosestToReferencePose(result, pose);
@@ -404,9 +403,10 @@ TEST_CASE("PhotonPoseEstimatorTest PnpDistanceTrigSolve", "[poseest]") {
       1_ms, realPose.TransformBy(estimator.GetRobotToCameraTransform()),
       targets);
   cameraOne.testResult = {result};
-  cameraOne.testResult[0].SetReceiveTimestamp(17_s);
+  cameraOne.testResult[0].metadata.captureTimestampNanos = 17'000'000'000;
 
-  estimator.AddHeadingData(result.GetTimestamp(), realPose.Rotation());
+  estimator.AddHeadingData(cameraOne.testResult[0].GetTimestamp(),
+                           realPose.Rotation());
 
   std::optional<photon::EstimatedRobotPose> estimatedPose;
   for (const auto& result : cameraOne.GetAllUnreadResults()) {
@@ -439,9 +439,10 @@ TEST_CASE("PhotonPoseEstimatorTest PnpDistanceTrigSolve", "[poseest]") {
       1_ms, realPose.TransformBy(estimator.GetRobotToCameraTransform()),
       targets);
   cameraOne.testResult = {result};
-  cameraOne.testResult[0].SetReceiveTimestamp(18_s);
+  cameraOne.testResult[0].metadata.captureTimestampNanos = 18'000'000'000;
 
-  estimator.AddHeadingData(result.GetTimestamp(), realPose.Rotation());
+  estimator.AddHeadingData(cameraOne.testResult[0].GetTimestamp(),
+                           realPose.Rotation());
 
   estimatedPose = std::nullopt;
   for (const auto& result : cameraOne.GetAllUnreadResults()) {
@@ -498,8 +499,8 @@ TEST_CASE("PhotonPoseEstimatorTest AverageBestPoses", "[poseest]") {
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(15));
+      photon::PhotonPipelineMetadata{0, 15'000'000'000, 15'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {});
 
@@ -540,8 +541,8 @@ TEST_CASE(
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(4));
+      photon::PhotonPipelineMetadata{0, 4'000'000'000, 4'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {{0_m, 0_m, 4_m}, {}});
 
@@ -564,8 +565,8 @@ TEST_CASE(
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(17));
+      photon::PhotonPipelineMetadata{0, 17'000'000'000, 17'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, {});
 
@@ -598,8 +599,8 @@ TEST_CASE("PhotonPoseEstimatorTest MultiTagOnCoprocFallback", "[poseest]") {
 
   cameraOne.test = true;
   cameraOne.testResult = {photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt}};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(11));
+      photon::PhotonPipelineMetadata{0, 11'000'000'000, 11'000'000'000, 1000},
+      targets, std::nullopt}};
 
   photon::PhotonPoseEstimator estimator(aprilTags, wpi::math::Transform3d{});
 
@@ -632,8 +633,8 @@ TEST_CASE("PhotonPoseEstimatorTest CopyResult", "[poseest]") {
   std::vector<photon::PhotonTrackedTarget> targets{};
 
   auto testResult = photon::PhotonPipelineResult{
-      photon::PhotonPipelineMetadata{0, 0, 2000, 1000}, targets, std::nullopt};
-  testResult.SetReceiveTimestamp(wpi::units::second_t(11));
+      photon::PhotonPipelineMetadata{0, 11'000'000'000, 11'000'000'000, 1000},
+      targets, std::nullopt};
 
   auto test2 = testResult;
 
@@ -687,12 +688,11 @@ TEST_CASE("PhotonPoseEstimatorTest ConstrainedPnpOneTag", "[poseest]") {
       std::vector<int16_t>{8});
 
   photon::PhotonPipelineResult result{
-      photon::PhotonPipelineMetadata{1, 10000, 2000, 100}, targets,
-      multiTagResult};
+      photon::PhotonPipelineMetadata{1, 15'000'000'000, 15'000'000'000, 100},
+      targets, multiTagResult};
 
   cameraOne.test = true;
   cameraOne.testResult = {result};
-  cameraOne.testResult[0].SetReceiveTimestamp(wpi::units::second_t(15));
 
   const wpi::units::radian_t camPitch = 30_deg;
   const wpi::math::Transform3d kRobotToCam{

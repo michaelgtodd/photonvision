@@ -358,10 +358,12 @@ PhotonPipelineResult PhotonCameraSim::Process(
     }
   }
 
+  int64_t now = wpi::nt::Now();
   return PhotonPipelineResult{
-      PhotonPipelineMetadata{heartbeatCounter, 0,
-                             wpi::units::nanosecond_t{latency}.to<int64_t>(),
-                             1000000000},
+      PhotonPipelineMetadata{
+          heartbeatCounter,
+          now - wpi::units::nanosecond_t{latency}.to<int64_t>(), now,
+          1000000000},
       detectableTgts, multiTagResults};
 }
 void PhotonCameraSim::SubmitProcessedFrame(const PhotonPipelineResult& result) {

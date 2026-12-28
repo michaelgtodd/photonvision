@@ -26,13 +26,20 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <net/TimeSyncClient.h>
 #include <net/TimeSyncServer.h>
 #include <photon/PhotonCamera.h>
+#include <photon/PhotonPoseEstimator.h>
 #include <photon/simulation/PhotonCameraSim.h>
+#include <wpi/fields/fields.hpp>
 #include <wpi/hal/HAL.h>
 #include <wpi/nt/NetworkTableInstance.hpp>
 #include <wpi/simulation/AlertSim.hpp>
+#include <wpi/util/deprecated.hpp>
+
+// Ignore GetLatestResult warnings
+WPI_IGNORE_DEPRECATED
 
 TEST_CASE("TimeSyncProtocolTest Smoketest", "[timesync]") {
   using namespace wpi::tsp;
@@ -134,3 +141,67 @@ TEST_CASE("PhotonCameraTest Alerts", "[photonlib]") {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
 }
+
+TEST_CASE("PhotonCameraTest result timestamp is the capture time",
+          "[photonlib]") {
+  auto inst = wpi::nt::NetworkTableInstance::GetDefault();
+  inst.StopClient();
+  inst.StopServer();
+  inst.StartLocal();
+
+  photon::PhotonCamera camera(inst, "timestamps");
+  photon::PhotonCameraSim sim(&camera);
+  photon::PhotonPoseEstimator estimator(
+      wpi::fields::GetField(wpi::fields::FieldId::DEFAULT_FIELD), {});
+
+  // An empty result has no time
+  CHECK(camera.GetLatestResult().GetTimestamp() < 0_s);
+
+  // GIVEN a frame captured at 1.000 s and published at 1.030 s
+  std::vector<photon::TargetCorner> corners(4);
+  photon::PhotonPipelineResult sent{
+      photon::PhotonPipelineMetadata{1, 1'000'000'000, 1'030'000'000, 0},
+      std::vector<photon::PhotonTrackedTarget>{photon::PhotonTrackedTarget{
+          0.0, 0.0, 1.0, 0.0, 1, -1, -1.f, wpi::math::Transform3d{},
+          wpi::math::Transform3d{}, 0.1, corners, corners}},
+      std::nullopt};
+  sim.SubmitProcessedFrame(sent, 1'030'000'000);
+
+  auto check = [&](const photon::PhotonPipelineResult& result) {
+    CHECK_THAT(result.GetTimestamp().value(),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+    CHECK_THAT(result.GetLatency().value(),
+               Catch::Matchers::WithinAbs(30.0, 1e-9));
+
+    auto pose = estimator.EstimateLowestAmbiguityPose(result);
+    REQUIRE(pose);
+    CHECK_THAT(pose->timestamp.value(), Catch::Matchers::WithinAbs(1.0, 1e-9));
+  };
+
+  // THEN every way of reading it gives the time of capture
+  auto unread = camera.GetAllUnreadResults();
+  REQUIRE(unread.size() == 1);
+  check(unread[0]);
+  check(camera.GetLatestResult());
+
+  // AND reading it again later gives the same time
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  check(camera.GetLatestResult());
+}
+
+TEST_CASE("PhotonCameraTest simulated result has a capture time",
+          "[photonlib]") {
+  photon::PhotonCamera camera("simtimestamps");
+  photon::PhotonCameraSim sim(&camera);
+
+  auto before = wpi::Timer::GetMonotonicTimestamp();
+  auto result = sim.Process(30_ms, wpi::math::Pose3d{}, {});
+  auto after = wpi::Timer::GetMonotonicTimestamp();
+
+  CHECK(result.GetTimestamp() >= before - 30_ms - 1_us);
+  CHECK(result.GetTimestamp() <= after - 30_ms + 1_us);
+  CHECK_THAT(result.GetLatency().value(),
+             Catch::Matchers::WithinAbs(30.0, 1e-6));
+}
+
+WPI_UNIGNORE_DEPRECATED
