@@ -34,6 +34,8 @@
  * descriptor fails, and this detaches and re-attaches to the new one.
  */
 
+#ifdef __linux__
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <jni.h>
@@ -679,3 +681,5 @@ Java_org_photonvision_jni_V4l2LatestFrame_destroy
 }
 
 }  // extern "C"
+
+#endif  // __linux__
