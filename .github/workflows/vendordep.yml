@@ -41,6 +41,7 @@ jobs:
           - { name: Systemcore, os: ubuntu-26.04, container: 'wpilib/systemcore-cross-debian:trixie', options: -Ponlylinuxsystemcore }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
+    timeout-minutes: 60   # a failed assertion in a Windows debug build waits forever for a click
     env:
       MACOSX_DEPLOYMENT_TARGET: 15
     steps:
