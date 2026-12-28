@@ -38,6 +38,7 @@ jobs:
           - { name: Windows Arm, os: windows-11-arm, options: -Ponlywindowsarm64, java: microsoft }
           - { name: macOS, os: macos-26 }
           - { name: Linux, os: ubuntu-26.04, container: 'wpilib/debian-base:trixie', options: -Ponlylinuxx86-64 }
+          - { name: Linux Arm, os: ubuntu-24.04-arm, container: 'debian:trixie', options: -Ponlylinuxarm64, java: temurin }
           - { name: Systemcore, os: ubuntu-26.04, container: 'wpilib/systemcore-cross-debian:trixie', options: -Ponlylinuxsystemcore }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -45,9 +46,12 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: 15
     steps:
+      # WPILib's containers are only for x86. This has the same Debian with the same compiler, and nothing else.
+      - if: matrix.name == 'Linux Arm'
+        run: apt-get update && apt-get install -y --no-install-recommends g++ git ca-certificates unzip
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
-        if: ${{ !matrix.container }}
+        if: ${{ !matrix.container || matrix.java }}
         with:
           java-version: 25
           distribution: ${{ matrix.java || 'temurin' }}
@@ -55,8 +59,8 @@ jobs:
       - run: |
           git config --global --add safe.directory '*'
           git tag "$VERSION"
-      # The containers have no screen or Systemcore to run tests on, as in PhotonVision's own build.
-      - run: ./gradlew photon-targeting:build photon-lib:build ${{ matrix.options }} ${{ matrix.container && '-x test' || '' }}
+      # WPILib's containers have no screen or Systemcore to run tests on, as in PhotonVision's own build.
+      - run: ./gradlew photon-targeting:build photon-lib:build ${{ matrix.options }} ${{ startsWith(matrix.container, 'wpilib/') && '-x test' || '' }}
       # With copyOfflineArtifacts this only fills build/outputs/maven. Never leave it out.
       - run: ./gradlew photon-targeting:publish photon-lib:publish -PcopyOfflineArtifacts ${{ matrix.options }}
       - uses: actions/upload-artifact@v7

@@ -5,7 +5,7 @@
 
 VERSION       like v2027.0.0-ck.1
 BUILD_OUTPUT  a folder for each build computer, with what "publish -PcopyOfflineArtifacts" left in its build/outputs:
-              maven-Linux, maven-Systemcore, maven-macOS, maven-Windows and maven-Windows Arm
+              maven-Linux, maven-Linux Arm, maven-Systemcore, maven-macOS, maven-Windows and maven-Windows Arm
 SITE          a new folder: maven/ with the libraries, and photonlib.json, the only file that a robot project needs
 --wpilib      where CameraServer.json and AprilTag.json are. Without it, they come from WPILib's repository
 
@@ -29,7 +29,8 @@ OWNER, REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "michaelgtodd/photonvisi
 SITE_URL = f"https://{OWNER}.github.io/{REPOSITORY}"
 # Each computer also builds jars, headers and poms, and those have the build date in them. So all of these come from one.
 COMMON = "Linux"
-PLATFORMS = {"linuxx86-64": "Linux", "linuxsystemcore": "Systemcore", "osxuniversal": "macOS", "windowsx86-64": "Windows", "windowsarm64": "Windows Arm"}
+PLATFORMS = {"linuxx86-64": "Linux", "linuxarm64": "Linux Arm", "linuxsystemcore": "Systemcore", "osxuniversal": "macOS", "windowsx86-64": "Windows",
+             "windowsarm64": "Windows Arm"}
 KINDS = ("javaDependencies", "jniDependencies", "cppDependencies")
 
 
@@ -47,6 +48,11 @@ def vendordep(version, wpilib):
     dep = json.loads(text.replace("${photon_version}", version).replace("${wpilib_version}", wpilib_version))
     theirs = dep["uuid"]
     dep.update(uuid=UUID, mavenUrls=[f"{SITE_URL}/maven"], jsonUrl=f"{SITE_URL}/{NAME}.json")
+    # PhotonVision builds these for Linux on Arm too, but its file does not name them. A project there gets no library and no warning.
+    for d in dep["jniDependencies"] + dep["cppDependencies"]:
+        platforms = d.get("validPlatforms") or d["binaryPlatforms"]
+        if "linuxarm64" not in platforms:
+            platforms.append("linuxarm64")
     # For a project that has theirs under another file name. Without this, Gradle takes one of the two and says nothing.
     dep["conflictsWith"] = [{"uuid": theirs, "errorMessage": "There are two PhotonLib files in vendordeps. Keep only one.",
                              "offlineFileName": f"{NAME}.json"}]
