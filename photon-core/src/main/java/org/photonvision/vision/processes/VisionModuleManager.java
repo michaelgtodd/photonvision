@@ -18,6 +18,7 @@
 package org.photonvision.vision.processes;
 
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.photonvision.common.configuration.CameraConfiguration;
 import org.photonvision.common.dataflow.CVPipelineResultConsumer;
 import org.photonvision.common.logging.LogGroup;
@@ -27,7 +28,11 @@ import org.photonvision.common.logging.Logger;
 public class VisionModuleManager implements AutoCloseable {
     private final Logger logger = new Logger(VisionModuleManager.class, LogGroup.VisionModule);
 
-    private final List<VisionModule> visionModules = new ArrayList<>();
+    // Copy-on-write: each camera's vision thread reads this list when it connects, while start-up
+    // is
+    // still adding the other cameras. With an ArrayList that could throw a
+    // ConcurrentModificationException and end the thread, leaving the camera without frames.
+    private final List<VisionModule> visionModules = new CopyOnWriteArrayList<>();
 
     VisionModuleManager() {}
 
