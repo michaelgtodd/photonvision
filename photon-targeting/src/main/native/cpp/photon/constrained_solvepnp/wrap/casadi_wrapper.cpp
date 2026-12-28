@@ -159,7 +159,7 @@ constrained_solvepnp::do_optimization(
     bool heading_free, int nTags,
     constrained_solvepnp::CameraCalibration cameraCal,
     // Note that casadi is column major, apparently
-    Eigen::Matrix<casadi_real, 4, 4, Eigen::ColMajor> robot2camera,
+    const Eigen::Matrix<casadi_real, 4, 4, Eigen::ColMajor>& robot2camera,
     constrained_solvepnp::RobotStateMat x_guess,
     Eigen::Matrix<casadi_real, 4, Eigen::Dynamic, Eigen::ColMajor> field2points,
     Eigen::Matrix<casadi_real, 2, Eigen::Dynamic, Eigen::ColMajor>

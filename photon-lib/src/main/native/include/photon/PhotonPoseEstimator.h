@@ -239,8 +239,9 @@ class PhotonPoseEstimator {
    * targets visible or SolvePnP fails.
    */
   std::optional<EstimatedRobotPose> EstimateRioMultiTagPose(
-      PhotonPipelineResult cameraResult, PhotonCamera::CameraMatrix camMat,
-      PhotonCamera::DistortionMatrix distCoeffs);
+      PhotonPipelineResult cameraResult,
+      const PhotonCamera::CameraMatrix& cameraMatrix,
+      const PhotonCamera::DistortionMatrix& distCoeffs);
 
   /**
    * Return the estimated position of the robot by using distance data from best
@@ -298,8 +299,8 @@ class PhotonPoseEstimator {
    */
   std::optional<EstimatedRobotPose> EstimateConstrainedSolvepnpPose(
       photon::PhotonPipelineResult cameraResult,
-      photon::PhotonCamera::CameraMatrix cameraMatrix,
-      photon::PhotonCamera::DistortionMatrix distCoeffs,
+      const photon::PhotonCamera::CameraMatrix& cameraMatrix,
+      const photon::PhotonCamera::DistortionMatrix& distCoeffs,
       wpi::math::Pose3d seedPose, bool headingFree, double headingScaleFactor);
 
  private:

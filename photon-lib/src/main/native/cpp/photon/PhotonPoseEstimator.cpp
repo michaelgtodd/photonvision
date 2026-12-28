@@ -244,8 +244,9 @@ PhotonPoseEstimator::EstimateCoprocMultiTagPose(
 }
 
 std::optional<EstimatedRobotPose> PhotonPoseEstimator::EstimateRioMultiTagPose(
-    PhotonPipelineResult cameraResult, PhotonCamera::CameraMatrix cameraMatrix,
-    PhotonCamera::DistortionMatrix distCoeffs) {
+    PhotonPipelineResult cameraResult,
+    const PhotonCamera::CameraMatrix& cameraMatrix,
+    const PhotonCamera::DistortionMatrix& distCoeffs) {
   // Need at least 2 targets
   if (cameraResult.GetTargets().size() < 2 || !ShouldEstimate(cameraResult)) {
     return std::nullopt;
@@ -381,8 +382,8 @@ PhotonPoseEstimator::EstimateAverageBestTargetsPose(
 std::optional<EstimatedRobotPose>
 PhotonPoseEstimator::EstimateConstrainedSolvepnpPose(
     photon::PhotonPipelineResult cameraResult,
-    photon::PhotonCamera::CameraMatrix cameraMatrix,
-    photon::PhotonCamera::DistortionMatrix distCoeffs,
+    const photon::PhotonCamera::CameraMatrix& cameraMatrix,
+    const photon::PhotonCamera::DistortionMatrix& distCoeffs,
     wpi::math::Pose3d seedPose, bool headingFree, double headingScaleFactor) {
   if (!ShouldEstimate(cameraResult)) {
     return std::nullopt;
