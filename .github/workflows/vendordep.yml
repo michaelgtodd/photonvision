@@ -1,0 +1,134 @@
+# PhotonLib from this fork, as a vendordep on GitHub Pages. Nothing here goes to PhotonVision or to PyPI, and it needs no secrets.
+#
+# A push that changes the library builds and checks everything, and publishes nothing.
+# To publish: Actions > Vendordep > Run workflow, on main, with a version like v2027.0.0-ck.1.
+# The release photonlib-v2027.0.0-ck.1 has the files for good. The web page is put together again from all releases.
+name: Vendordep
+
+on:
+  push:
+    branches: [main, vendordep]
+    paths: [photon-lib/**, photon-targeting/**, photon-serde/**, shared/**, build.gradle, vendordep/**, .github/workflows/vendordep.yml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, like v2027.0.0-ck.1. Empty = only build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vendordep-${{ github.ref }}
+
+env:
+  VERSION: ${{ inputs.version || 'v2027.0.0-ck.0' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: Windows Arm, os: windows-11-arm, options: -Ponlywindowsarm64, java: microsoft }
+          - { name: macOS, os: macos-26 }
+          - { name: Linux, os: ubuntu-26.04, container: 'wpilib/debian-base:trixie', options: -Ponlylinuxx86-64 }
+          - { name: Systemcore, os: ubuntu-26.04, container: 'wpilib/systemcore-cross-debian:trixie', options: -Ponlylinuxsystemcore }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        if: ${{ !matrix.container }}
+        with:
+          java-version: 25
+          distribution: ${{ matrix.java || 'temurin' }}
+      # The build takes its version from the newest tag that begins with v. This tag is only on the build computer.
+      - run: |
+          git config --global --add safe.directory '*'
+          git tag "$VERSION"
+      # The containers have no screen or Systemcore to run tests on, as in PhotonVision's own build.
+      - run: ./gradlew photon-targeting:build photon-lib:build ${{ matrix.options }} ${{ matrix.container && '-x test' || '' }}
+      # With copyOfflineArtifacts this only fills build/outputs/maven. Never leave it out.
+      - run: ./gradlew photon-targeting:publish photon-lib:publish -PcopyOfflineArtifacts ${{ matrix.options }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maven-${{ matrix.name }}
+          path: build/outputs
+          retention-days: 7
+
+  vendordep:
+    name: Vendordep and Python package
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: maven-*
+          merge-multiple: true
+          path: output
+      - run: python3 vendordep/make_site.py "$VERSION" output site
+      - uses: astral-sh/setup-uv@v10.2.0
+      - name: Python package
+        working-directory: photon-lib/py
+        run: |
+          v=${VERSION#v}
+          SETUPTOOLS_SCM_PRETEND_VERSION=${v/-/+} uv build --wheel --out-dir ../../site/python
+      - run: cd site && zip -qr "../photonlib-$VERSION.zip" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: |
+            photonlib-*.zip
+            site/PhotonLibCK.json
+            site/python/*.whl
+          retention-days: 7
+
+  publish:
+    name: Publish
+    if: inputs.version && github.ref == 'refs/heads/main'
+    needs: vendordep
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: new
+      # It stops here if this version already exists: a published version never changes.
+      - run: gh release create "photonlib-$VERSION" --target "$GITHUB_SHA" --title "photonlib-$VERSION" --notes "PhotonLib from commit $GITHUB_SHA of this fork." new/*.zip new/site/PhotonLibCK.json new/site/python/*.whl
+      # From old to new, so that PhotonLibCK.json is the newest version's.
+      - run: |
+          mkdir pages all
+          gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName | select(startswith("photonlib-v"))' | sort -V > versions
+          while read -r tag; do
+            gh release download "$tag" --pattern "$tag.zip" --dir all
+            unzip -qo "all/$tag.zip" -d pages
+          done < versions
+          du -sm pages
+          test "$(du -sm pages | cut -f1)" -lt 950   # GitHub Pages holds 1 GB. If this fails, delete the oldest releases
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages
+      - uses: actions/deploy-pages@v5
+        id: pages
