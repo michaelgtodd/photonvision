@@ -4,11 +4,12 @@
     python3 vendordep/make_site.py VERSION BUILD_OUTPUT SITE [--wpilib FOLDER]
 
 VERSION       like v2027.0.0-ck.1
-BUILD_OUTPUT  what "publish -PcopyOfflineArtifacts" left in build/outputs, of all platforms together
+BUILD_OUTPUT  a folder for each build computer, with what "publish -PcopyOfflineArtifacts" left in its build/outputs:
+              maven-Linux, maven-Systemcore, maven-macOS, maven-Windows and maven-Windows Arm
 SITE          a new folder: maven/ with the libraries, and PhotonLibCK.json, the only file that a robot project needs
 --wpilib      where CameraServer.json and AprilTag.json are. Without it, they come from WPILib's repository
 
-It stops if a platform is missing.
+It stops if a file is missing or damaged.
 """
 import argparse
 import json
@@ -16,6 +17,8 @@ import os
 import re
 import shutil
 import urllib.request
+import xml.etree.ElementTree
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +26,9 @@ NAME = "PhotonLibCK"
 UUID = "57da0b14-49b7-4731-b497-f394875689f3"  # not PhotonVision's, so that no update replaces this library with theirs
 OWNER, REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "michaelgtodd/photonvision").split("/")
 SITE_URL = f"https://{OWNER}.github.io/{REPOSITORY}"
+# Each computer also builds jars, headers and poms, and those have the build date in them. So all of these come from one.
+COMMON = "Linux"
+PLATFORMS = {"linuxx86-64": "Linux", "linuxsystemcore": "Systemcore", "osxuniversal": "macOS", "windowsx86-64": "Windows", "windowsarm64": "Windows Arm"}
 KINDS = ("javaDependencies", "jniDependencies", "cppDependencies")
 
 
@@ -56,23 +62,42 @@ def vendordep(version, wpilib):
 
 
 def libraries(dep, version):
-    """The files that Gradle can ask for."""
+    """The files that Gradle can ask for, and the computer that each one comes from."""
     for kind in KINDS:
         for d in dep[kind]:
             if d["groupId"] != "org.photonvision":
                 continue
             stem = f"org/photonvision/{d['artifactId']}/{version}/{d['artifactId']}-{version}"
-            yield f"{stem}.pom"
+            yield f"{stem}.pom", COMMON
             if kind == "javaDependencies":
-                yield f"{stem}.jar"
-                yield f"{stem}-sources.jar"
+                yield f"{stem}.jar", COMMON
+                yield f"{stem}-sources.jar", COMMON
                 continue
             if kind == "cppDependencies":
-                yield f"{stem}-headers.zip"
-                yield f"{stem}-sources.zip"
+                yield f"{stem}-headers.zip", COMMON
+                yield f"{stem}-sources.zip", COMMON
             for platform in d.get("binaryPlatforms") or d["validPlatforms"]:
-                yield f"{stem}-{platform}.zip"
-                yield f"{stem}-{platform}debug.zip"
+                yield f"{stem}-{platform}.zip", PLATFORMS[platform]
+                yield f"{stem}-{platform}debug.zip", PLATFORMS[platform]
+
+
+def problem(file, version):
+    """What is wrong with this file, or None."""
+    if not file.is_file():
+        return "missing"
+    try:
+        if file.suffix == ".pom":
+            found = xml.etree.ElementTree.parse(file).findtext("{*}version")
+            return None if found == version else f"is for version {found}"
+        with zipfile.ZipFile(file) as z:
+            if bad := z.testzip():
+                return f"damaged: {bad}"
+            names = [n for n in z.namelist() if not n.endswith("/")]
+    except Exception as e:  # zipfile and zlib have many kinds of errors for damaged files
+        return f"damaged: {e}"
+    wanted = {"-headers.zip": (".h",), "-sources.zip": (".cpp",), "-sources.jar": (".java",), ".jar": (".class",)}
+    ends = next((e for tail, e in wanted.items() if file.name.endswith(tail)), (".so", ".dylib", ".dll"))
+    return None if any(n.endswith(ends) for n in names) else f"has no {' or '.join(ends)} file in it"
 
 
 def main():
@@ -85,15 +110,15 @@ def main():
     if not re.fullmatch(r"v20\d\d\.\d+\.\d+-ck\.\d+", args.version):
         raise SystemExit(f"{args.version}: a version is like v2027.0.0-ck.1")
     dep = vendordep(args.version, args.wpilib)
-    files = sorted(set(libraries(dep, args.version)))
-    missing = [f for f in files if not (args.output / "maven" / f).is_file()]
-    if missing:
-        raise SystemExit("Not built:\n" + "\n".join(missing))
+    files = {f: args.output / f"maven-{computer}" / "maven" / f for f, computer in libraries(dep, args.version)}
+    wrong = [f"{file}: {what}" for file in files.values() if (what := problem(file, args.version))]
+    if wrong:
+        raise SystemExit("\n".join(wrong))
     args.site.mkdir(parents=True)
-    for f in files:
+    for f, file in files.items():
         to = args.site / "maven" / f
         to.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(args.output / "maven" / f, to)
+        shutil.copyfile(file, to)
     text = json.dumps(dep, indent=2) + "\n"
     for name in (f"{NAME}.json", f"{NAME}-{args.version}.json"):  # the newest, and this one for good
         (args.site / name).write_text(text)
