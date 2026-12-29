@@ -143,7 +143,12 @@ public class Calibrate3dPipeline
 
         // Check if the frame has chessboard corners
         var outputColorCVMat = new CVMat();
-        inputColorMat.copyTo(outputColorCVMat.getMat());
+        if (inputColorMat.channels() == 1) {
+            // Monochrome cameras: the board and exclusion zone overlays are drawn in colour
+            Imgproc.cvtColor(inputColorMat, outputColorCVMat.getMat(), Imgproc.COLOR_GRAY2BGR);
+        } else {
+            inputColorMat.copyTo(outputColorCVMat.getMat());
+        }
 
         FindBoardCornersPipeResult findBoardResult =
                 findBoardCornersPipe.run(Pair.of(inputColorMat, outputColorCVMat.getMat())).output;

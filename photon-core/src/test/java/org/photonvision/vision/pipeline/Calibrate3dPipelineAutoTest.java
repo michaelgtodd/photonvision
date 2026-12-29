@@ -169,4 +169,47 @@ public class Calibrate3dPipelineAutoTest {
             runFrame(pipeline, -2000);
         }
     }
+
+    /**
+     * The Y16 newest-frame capture hands pipelines its single-channel grey image as the colour
+     * image. Calibration must find the board in it, and still draw its overlay in colour.
+     */
+    @Test
+    public void monochromeFramesAreAccepted() {
+        for (BoardType type : BoardType.values()) {
+            try (Calibrate3dPipeline pipeline = createPipeline()) {
+                pipeline.getSettings().boardType = type;
+                pipeline.getSettings().showExclusionZone = true;
+                for (int i = 0; i < 3; i++) {
+                    Mat grey =
+                            Imgcodecs.imread(
+                                    TestUtils.getCharucoBoardImagesPath()
+                                            .resolve(IMAGE_RELATIVE_PATH)
+                                            .toString(),
+                                    Imgcodecs.IMREAD_GRAYSCALE);
+                    assertEquals(1, grey.channels());
+                    var frame =
+                            new Frame(
+                                    i,
+                                    new CVMat(grey),
+                                    new CVMat(),
+                                    FrameThresholdType.NONE,
+                                    new FrameStaticProperties(
+                                            (int) RESOLUTION.width,
+                                            (int) RESOLUTION.height,
+                                            67,
+                                            null));
+                    try (CVPipelineResult result =
+                            pipeline.run(frame, QuirkyCamera.DefaultCamera)) {
+                        assertEquals(
+                                3, result.inputAndOutputFrame.processedImage.getMat().channels());
+                    }
+                }
+                if (type == BoardType.CHARUCOBOARD) {
+                    assertEquals(1, pipeline.foundCornersList.size());
+                    assertEquals(1, pipeline.foundCornersList.get(0).inputImage.channels());
+                }
+            }
+        }
+    }
 }

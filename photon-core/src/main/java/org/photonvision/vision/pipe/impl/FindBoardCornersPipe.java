@@ -293,8 +293,11 @@ public class FindBoardCornersPipe
         final Mat inFrame = in.getFirst();
         final Mat outFrame = in.getSecond();
 
-        // Convert the inFrame to grayscale to increase contrast
-        Imgproc.cvtColor(inFrame, inFrame, Imgproc.COLOR_BGR2GRAY);
+        // Convert the inFrame to grayscale to increase contrast. Monochrome (Y16) cameras hand us
+        // an image that is already grey.
+        if (inFrame.channels() != 1) {
+            Imgproc.cvtColor(inFrame, inFrame, Imgproc.COLOR_BGR2GRAY);
+        }
         boolean boardFound = false;
 
         // Get the size of the inFrame
