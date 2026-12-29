@@ -218,7 +218,8 @@ public class Calibrate3dPipe
                 createObservations(
                         observationCorners,
                         cameraMatrix,
-                        distortionCoefficients,
+                        // Not the solver's own output, which can be a row: see getAsMatOfDouble
+                        distortionCoefficientsMat.getAsMatOfDouble(),
                         rvecs,
                         tvecs,
                         inliners,

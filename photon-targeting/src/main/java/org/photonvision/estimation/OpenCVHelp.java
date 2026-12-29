@@ -321,19 +321,22 @@ public final class OpenCVHelp {
         var fx = cameraMatrix.get(0, 0)[0];
         var fy = cameraMatrix.get(1, 1)[0];
 
-        var k1 = distCoeffs.get(0, 0)[0];
-        var k2 = distCoeffs.get(0, 1)[0];
-        var p1 = distCoeffs.get(0, 2)[0];
-        var p2 = distCoeffs.get(0, 3)[0];
-        var k3 = distCoeffs.get(0, 4)[0];
+        // A row or a column
+        double[] d = new double[(int) distCoeffs.total()];
+        distCoeffs.get(0, 0, d);
+        var k1 = d[0];
+        var k2 = d[1];
+        var p1 = d[2];
+        var p2 = d[3];
+        var k3 = d[4];
 
         double k4 = 0;
         double k5 = 0;
         double k6 = 0;
-        if (distCoeffs.cols() == 8) {
-            k4 = distCoeffs.get(0, 5)[0];
-            k5 = distCoeffs.get(0, 6)[0];
-            k6 = distCoeffs.get(0, 7)[0];
+        if (d.length == 8) {
+            k4 = d[5];
+            k5 = d[6];
+            k6 = d[7];
         }
 
         for (Point point : pointsList) {

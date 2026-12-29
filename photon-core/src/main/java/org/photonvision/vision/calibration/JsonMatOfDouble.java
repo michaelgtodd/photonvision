@@ -85,6 +85,11 @@ public class JsonMatOfDouble implements Releasable {
         return this.wrappedMat;
     }
 
+    /**
+     * The data as an OpenCV matrix. A single row, as distortion coefficients are saved, comes back
+     * as a column: WPILib's OpenCV 4.13 solvePnP and projectPoints silently ignore distortion
+     * coefficients passed as a row, and every OpenCV function takes a column.
+     */
     public MatOfDouble getAsMatOfDouble() {
         if (this.released) {
             throw new RuntimeException("This calibration object was already released");
@@ -92,7 +97,13 @@ public class JsonMatOfDouble implements Releasable {
 
         if (this.wrappedMatOfDouble == null) {
             this.wrappedMatOfDouble = new MatOfDouble();
-            getAsMat().convertTo(wrappedMatOfDouble, CvType.CV_64F);
+            if (this.rows == 1 && this.cols > 1) {
+                var column = getAsMat().reshape(0, this.cols);
+                column.convertTo(wrappedMatOfDouble, CvType.CV_64F);
+                column.release();
+            } else {
+                getAsMat().convertTo(wrappedMatOfDouble, CvType.CV_64F);
+            }
         }
         return this.wrappedMatOfDouble;
     }
