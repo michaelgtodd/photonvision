@@ -62,7 +62,7 @@ public class PhotonRecorder implements AutoCloseable {
 
     /**
      * Switches between recording all pictures at full size and 30 fps (analysis), and at half size
-     * and 15 fps (normal). It works at any time, also during a recording. The files get about seven
+     * and 15 fps (normal). It works at any time, also during a recording. The files get about nine
      * times as large.
      *
      * <p>PhotonVision acts when this changes, so its settings page can still switch the mode too.

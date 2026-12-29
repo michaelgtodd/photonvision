@@ -59,7 +59,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
       :model-value="status.analysisMode"
       :disabled="!status.recordMatches"
       label="Analysis Mode"
-      tooltip="Records at full size and 30 fps instead of half size and 15 fps. The files get about 7 times as large. It turns off when PhotonVision restarts."
+      tooltip="Records at full size and 30 fps instead of half size and 15 fps. The files get about 9 times as large. It turns off when PhotonVision restarts."
       @update:modelValue="(on) => change({ analysisMode: !!on })"
     />
     <div class="pt-2 text-sm">

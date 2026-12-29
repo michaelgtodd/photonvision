@@ -15,10 +15,10 @@ PhotonVision records what the cameras see around every time the robot is enabled
 
 | Mode     | Pictures              | A match with four cameras | Use                                                                  |
 | -------- | --------------------- | ------------------------- | -------------------------------------------------------------------- |
-| Normal   | half size, 15 fps     | about 1.3 GB              | Every match                                                          |
-| Analysis | **full size, 30 fps** | about 9 GB                | Running detection again on the pictures, also for tags that are far away |
+| Normal   | half size, 15 fps     | about 0.6 GB              | Every match                                                          |
+| Analysis | **full size, 30 fps** | about 5 GB                | Running detection again on the pictures, also for tags that are far away |
 
-These sizes are estimates for 1920x1200 cameras.
+Measured on our camera board with four 1920x1200 cameras in the shop: brighter places make larger pictures. The cameras stay at 117 fps in both modes. Normal mode takes about 0.1 of a processor core, analysis mode about 0.8.
 
 ### Turning Analysis Mode On
 
