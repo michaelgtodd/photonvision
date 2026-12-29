@@ -41,6 +41,7 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
     private final NetworkTable rootTable = NetworkTablesManager.getInstance().kRootTable;
 
     private final NTTopicSet ts = new NTTopicSet();
+    private LocalizerPublisher localizer;
 
     NTDataChangeListener pipelineIndexListener;
     private final Supplier<Integer> pipelineIndexSupplier;
@@ -182,6 +183,10 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
         removeEntries();
         ts.subTable = rootTable.getSubTable(newCameraNickname);
         updateEntries();
+        synchronized (this) {
+            if (localizer != null) localizer.close();
+            localizer = new LocalizerPublisher(rootTable.getInstance(), newCameraNickname);
+        }
     }
 
     @Override
@@ -214,6 +219,9 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
 
         // random guess at size of the array
         ts.resultPublisher.set(simplified, 1024);
+        synchronized (this) { // the name can change meanwhile
+            localizer.accept(simplified, result); // this one has the time also while calibrating
+        }
         if (ConfigProvider.getInstance().getConfig().getNetworkConfig().shouldPublishProto) {
             ts.protoResultPublisher.set(simplified);
         }
