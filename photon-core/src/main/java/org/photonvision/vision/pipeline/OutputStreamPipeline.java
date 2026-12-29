@@ -21,6 +21,7 @@ import java.util.List;
 import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.FrameStaticProperties;
 import org.photonvision.vision.opencv.DualOffsetValues;
+import org.photonvision.vision.opencv.ImageRotationMode;
 import org.photonvision.vision.opencv.Releasable;
 import org.photonvision.vision.pipe.impl.*;
 import org.photonvision.vision.pipeline.result.CVPipelineResult;
@@ -42,6 +43,7 @@ public class OutputStreamPipeline implements Releasable {
 
     private final CalculateFPSPipe calculateFPSPipe = new CalculateFPSPipe();
     private final ResizeImagePipe resizeImagePipe = new ResizeImagePipe();
+    private final RotateImagePipe previewRotationPipe = new RotateImagePipe();
 
     private final long[] pipeProfileNanos = new long[12];
 
@@ -94,10 +96,14 @@ public class OutputStreamPipeline implements Releasable {
                 new ResizeImagePipe.ResizeImageParams(settings.streamingFrameDivisor));
 
         if (settings instanceof Calibration3dPipelineSettings pipelineSettings) {
+            var previewDivisor =
+                    Calibration3dPipelineSettings.previewDivisor(frameStaticProperties.imageHeight);
+            resizeImagePipe.setParams(new ResizeImagePipe.ResizeImageParams(previewDivisor));
+            previewRotationPipe.setParams(
+                    new RotateImagePipe.RotateImageParams(pipelineSettings.previewRotation));
             drawCalibrationPipe.setParams(
                     new DrawCalibrationPipe.DrawCalibrationPipeParams(
-                            pipelineSettings.streamingFrameDivisor,
-                            pipelineSettings.drawAllSnapshots));
+                            previewDivisor, pipelineSettings.drawAllSnapshots));
         }
     }
 
@@ -195,6 +201,13 @@ public class OutputStreamPipeline implements Releasable {
             }
         }
 
+        // After drawing, which is in the unrotated image's coordinates
+        if (settings instanceof Calibration3dPipelineSettings calibrationSettings
+                && calibrationSettings.previewRotation != ImageRotationMode.DEG_0) {
+            if (!inEmpty) previewRotationPipe.run(inMat);
+            if (!outEmpty) previewRotationPipe.run(outMat);
+        }
+
         var fpsResult = calculateFPSPipe.run(null);
         var fps = fpsResult.output;
 
@@ -218,5 +231,6 @@ public class OutputStreamPipeline implements Releasable {
 
         calculateFPSPipe.release();
         resizeImagePipe.release();
+        previewRotationPipe.release();
     }
 }

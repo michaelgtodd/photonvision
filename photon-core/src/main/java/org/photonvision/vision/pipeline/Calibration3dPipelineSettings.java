@@ -19,6 +19,7 @@ package org.photonvision.vision.pipeline;
 
 import org.opencv.core.Size;
 import org.photonvision.vision.frame.FrameDivisor;
+import org.photonvision.vision.opencv.ImageRotationMode;
 import org.wpilib.math.util.UnitConversions;
 
 public class Calibration3dPipelineSettings extends AdvancedPipelineSettings {
@@ -35,6 +36,25 @@ public class Calibration3dPipelineSettings extends AdvancedPipelineSettings {
     public boolean autoCalibrate = false;
     public boolean drawAllSnapshots;
     public boolean showExclusionZone = false;
+
+    // Calibration works on the unrotated sensor image; only the picture shown to the user is turned
+    // to match the camera's own rotation setting, so that a camera mounted upside down does not
+    // look upside down while calibrating.
+    public ImageRotationMode previewRotation = ImageRotationMode.DEG_0;
+
+    /** The calibration picture is streamed no taller than this. */
+    private static final int MAX_PREVIEW_HEIGHT = 480;
+
+    /**
+     * The divisor for the calibration picture shown to the user. Separate from {@link
+     * #streamingFrameDivisor}, which is also the resolution chessboards are searched at.
+     */
+    public static FrameDivisor previewDivisor(int imageHeight) {
+        for (var divisor : FrameDivisor.values()) {
+            if (imageHeight / divisor.value <= MAX_PREVIEW_HEIGHT) return divisor;
+        }
+        return FrameDivisor.SIXTH;
+    }
 
     public Calibration3dPipelineSettings() {
         super();

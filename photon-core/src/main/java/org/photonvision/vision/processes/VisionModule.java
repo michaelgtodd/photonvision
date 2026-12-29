@@ -427,6 +427,13 @@ public class VisionModule implements AutoCloseable {
         var settings = pipelineManager.calibration3dPipeline.getSettings();
         settings.autoCalibrate = data.autoCalibrate;
 
+        // Show the calibration picture the way up the camera's own pipeline shows it
+        var activeSettings =
+                pipelineManager.getPipelineSettings(pipelineManager.getRequestedIndex());
+        if (activeSettings != null && activeSettings != settings) {
+            settings.previewRotation = activeSettings.inputImageRotationMode;
+        }
+
         var videoMode = visionSource.getSettables().getAllVideoModes().get(data.videoModeIndex);
         var resolution = new Size(videoMode.width, videoMode.height);
 

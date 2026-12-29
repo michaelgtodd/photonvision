@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
+import org.opencv.core.Scalar;
 import org.opencv.core.Size;
 import org.opencv.imgcodecs.Imgcodecs;
 import org.opencv.imgproc.Imgproc;
@@ -36,6 +37,7 @@ import org.photonvision.vision.frame.FrameDivisor;
 import org.photonvision.vision.frame.FrameStaticProperties;
 import org.photonvision.vision.frame.FrameThresholdType;
 import org.photonvision.vision.opencv.CVMat;
+import org.photonvision.vision.opencv.ImageRotationMode;
 import org.photonvision.vision.pipeline.UICalibrationData.BoardType;
 import org.photonvision.vision.pipeline.UICalibrationData.TagFamily;
 import org.photonvision.vision.pipeline.result.CVPipelineResult;
@@ -211,5 +213,39 @@ public class Calibrate3dPipelineAutoTest {
                 }
             }
         }
+    }
+
+    /** The picture is shown turned and at most 480 pixels tall; the board data is untouched. */
+    @Test
+    public void previewIsRotatedAndSmall() {
+        try (Calibrate3dPipeline pipeline = createPipeline();
+                var stream = new OutputStreamPipeline()) {
+            var settings = pipeline.getSettings();
+            settings.previewRotation = ImageRotationMode.DEG_180_CCW;
+
+            Mat image = Mat.zeros(1200, 1920, CvType.CV_8UC1);
+            // A bright block in the top left corner must end up in the bottom right one
+            image.submat(0, 200, 0, 200).setTo(new Scalar(255));
+            var frame =
+                    new Frame(
+                            0,
+                            new CVMat(image),
+                            new CVMat(),
+                            FrameThresholdType.NONE,
+                            new FrameStaticProperties(1920, 1200, 67, null));
+            try (CVPipelineResult result = pipeline.run(frame, QuirkyCamera.DefaultCamera)) {
+                stream.process(result.inputAndOutputFrame, settings, result.targets);
+                Mat shown = result.inputAndOutputFrame.processedImage.getMat();
+                assertEquals(new Size(480, 300), shown.size());
+                assertEquals(255, shown.get(280, 460)[0]);
+                assertEquals(0, shown.get(20, 20)[0]);
+            }
+            assertEquals(ImageRotationMode.DEG_0, settings.inputImageRotationMode);
+            assertEquals(
+                    FrameDivisor.HALF, new Calibration3dPipelineSettings().streamingFrameDivisor);
+        }
+        assertEquals(FrameDivisor.NONE, Calibration3dPipelineSettings.previewDivisor(480));
+        assertEquals(FrameDivisor.HALF, Calibration3dPipelineSettings.previewDivisor(720));
+        assertEquals(FrameDivisor.QUARTER, Calibration3dPipelineSettings.previewDivisor(1200));
     }
 }
