@@ -114,15 +114,6 @@ const calibrationResolutionItems = computed(() => {
   const items = getUniqueVideoResolutionStrings();
   return items.length > 0 ? items : [{ name: "No calibratable resolutions", value: 0, disabled: true }];
 });
-const calibrationDivisors = computed(() =>
-  [1, 2, 4].filter((v) => {
-    const currentRes = useCameraSettingsStore().currentVideoFormat?.resolution;
-    if (!currentRes) {
-      return 0;
-    }
-    return (currentRes.width / v >= 300 && currentRes.height / v >= 220) || v === 1;
-  })
-);
 
 const uniqueVideoResolutionIndex = ref<number>(getUniqueVideoResolutionStrings()?.[0]?.value ?? 0);
 
@@ -474,14 +465,6 @@ const updateVideoFormatIndex = (value: number) => {
   useStateStore().calibrationData.videoFormatIndex = value;
 };
 
-const updateStreamingFrameDivisor = (value: number | string) => {
-  const divisor = Number(value);
-  const ordinal = [1, 2, 4, 6].indexOf(divisor);
-  if (ordinal >= 0) {
-    useCameraSettingsStore().changeCurrentPipelineSetting({ streamingFrameDivisor: ordinal }, true);
-  }
-};
-
 const updateCameraAutoExposure = (value: boolean | undefined) => {
   if (value === undefined) {
     return;
@@ -624,14 +607,6 @@ const updateCameraBlueGain = (value: number) => {
               :icon="IconAlertBox"
               text="The usage of chessboards can result in bad calibration results if multiple
             similar images are taken. We strongly recommend that teams use ChArUco boards instead!"
-            />
-            <pv-select
-              :model-value="[1, 2, 4, 6][useCameraSettingsStore().currentPipelineSettings.streamingFrameDivisor]"
-              label="Decimation"
-              tooltip="Resolution to which camera frames are downscaled for detection. Calibration still uses full-res"
-              :items="calibrationDivisors"
-              :select-cols="8"
-              @update:modelValue="updateStreamingFrameDivisor"
             />
             <pv-select
               v-if="boardType === CalibrationBoardTypes.ChArUco"
