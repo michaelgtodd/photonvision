@@ -126,6 +126,7 @@ docs/examples/index
 docs/troubleshooting/index
 docs/additional-resources/best-practices
 docs/additional-resources/config
+docs/additional-resources/match-recorder
 docs/additional-resources/nt-api
 docs/benchmarks/index
 docs/contributing/index

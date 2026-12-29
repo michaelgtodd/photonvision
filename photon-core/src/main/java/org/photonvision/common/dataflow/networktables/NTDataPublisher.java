@@ -26,6 +26,7 @@ import org.photonvision.common.dataflow.CVPipelineResultConsumer;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.networktables.NTTopicSet;
+import org.photonvision.common.recording.MatchRecorder;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.vision.pipeline.result.CVPipelineResult;
 import org.photonvision.vision.pipeline.result.CalibrationPipelineResult;
@@ -42,6 +43,7 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
 
     private final NTTopicSet ts = new NTTopicSet();
     private LocalizerPublisher localizer;
+    private volatile String cameraNickname;
 
     NTDataChangeListener pipelineIndexListener;
     private final Supplier<Integer> pipelineIndexSupplier;
@@ -180,6 +182,7 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
     }
 
     public void updateCameraNickname(String newCameraNickname) {
+        cameraNickname = newCameraNickname;
         removeEntries();
         ts.subTable = rootTable.getSubTable(newCameraNickname);
         updateEntries();
@@ -222,6 +225,8 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
         synchronized (this) { // the name can change meanwhile
             localizer.accept(simplified, result); // this one has the time also while calibrating
         }
+        var recorder = MatchRecorder.get();
+        if (recorder != null) recorder.result(cameraNickname, simplified, result);
         if (ConfigProvider.getInstance().getConfig().getNetworkConfig().shouldPublishProto) {
             ts.protoResultPublisher.set(simplified);
         }

@@ -32,6 +32,7 @@ import org.photonvision.common.hardware.Platform;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.networking.NetworkUtils;
+import org.photonvision.common.recording.MatchRecorder;
 import org.photonvision.common.util.TimedTaskManager;
 import org.photonvision.common.util.file.ProgramDirectoryUtilities;
 import org.wpilib.networktables.NetworkTable;
@@ -211,6 +212,8 @@ public class SystemMonitor {
                         nt.recvBitRate);
 
         metricPublisher.set(metrics);
+        var recorder = MatchRecorder.get();
+        if (recorder != null) recorder.metrics(metrics);
 
         if (writeMetricsToLog) {
             logMetrics(metrics);

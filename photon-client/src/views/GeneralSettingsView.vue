@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings/GeneralSettingsStore";
   <div class="p-3">
     <DeviceCard />
     <GlobalSettingsCard />
+    <MatchRecorderCard />
     <ObjectDetectionCard v-if="useSettingsStore().general.supportedBackends.length > 0" />
     <LEDControlCard v-if="useSettingsStore().lighting.supported" />
     <Suspense>

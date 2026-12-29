@@ -355,6 +355,20 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
                 new CVPipelineResult(
                         frame.sequenceID, pipeNanosElapsed, fps, targetList, multiTagResult, frame);
 
+        if (!decodedDetections.isEmpty()) {
+            var all = new ArrayList<CVPipelineResult.Detection>(decodedDetections.size());
+            for (var d : decodedDetections) {
+                all.add(
+                        new CVPipelineResult.Detection(
+                                d.getId(),
+                                d.getHamming(),
+                                d.getDecisionMargin(),
+                                detections.contains(d),
+                                d.getCorners()));
+            }
+            result.detections = all;
+        }
+
         // Tag-aware auto exposure (TagAwareExposureController) measures the tags a few times a
         // second; only the settings say whether the camera can use it, the controller checks that.
         if (settings.cameraAutoExposure && settings.cameraTagAwareExposure) {

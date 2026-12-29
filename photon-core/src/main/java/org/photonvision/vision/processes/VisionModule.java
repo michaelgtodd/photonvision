@@ -18,6 +18,7 @@
 package org.photonvision.vision.processes;
 
 import io.avaje.jsonb.Json;
+import io.avaje.jsonb.Jsonb;
 import io.javalin.websocket.WsContext;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -46,6 +47,7 @@ import org.photonvision.common.dataflow.websocket.UIPhotonConfiguration;
 import org.photonvision.common.hardware.HardwareManager;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
+import org.photonvision.common.recording.MatchRecorder;
 import org.photonvision.common.util.SerializationUtils;
 import org.photonvision.common.util.file.FileUtils;
 import org.photonvision.vision.calibration.CameraCalibrationCoefficients;
@@ -58,6 +60,7 @@ import org.photonvision.vision.frame.Frame;
 import org.photonvision.vision.frame.consumer.FileSaveFrameConsumer;
 import org.photonvision.vision.frame.consumer.MJPGFrameConsumer;
 import org.photonvision.vision.pipeline.AdvancedPipelineSettings;
+import org.photonvision.vision.pipeline.CVPipelineSettings;
 import org.photonvision.vision.pipeline.OutputStreamPipeline;
 import org.photonvision.vision.pipeline.ReflectivePipelineSettings;
 import org.photonvision.vision.pipeline.UICalibrationData;
@@ -320,6 +323,7 @@ public class VisionModule implements AutoCloseable {
 
                     this.shouldRun = false;
                 }
+                if (shouldRun) record(m_frame, settings);
                 // Resizing, drawing and handing frames to cscore cost CPU on every frame; skip
                 // them when no client is watching either stream and no snapshot is waiting.
                 if (shouldRun && !streamWanted()) {
@@ -356,6 +360,23 @@ public class VisionModule implements AutoCloseable {
                     }
                 }
             }
+        }
+    }
+
+    /** For the match recorder. Before anything is drawn on the frame. */
+    private void record(Frame frame, AdvancedPipelineSettings settings) {
+        var recorder = MatchRecorder.get();
+        // A secondary feed has the same pictures as its parent camera
+        if (recorder == null
+                || visionSource.getCameraConfiguration().matchedCameraInfo
+                        instanceof PVCameraInfo.PVSecondaryFeedInfo) return;
+        try {
+            String name = visionSource.getSettables().getConfiguration().nickname;
+            recorder.picture(name, frame);
+            recorder.settings(
+                    name, () -> Jsonb.instance().type(CVPipelineSettings.class).toJson(settings));
+        } catch (Exception e) {
+            logger.error("Could not record a picture", e);
         }
     }
 

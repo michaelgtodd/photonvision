@@ -41,6 +41,7 @@ import org.photonvision.common.logging.LogLevel;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.logging.PvCSCoreLogger;
 import org.photonvision.common.networking.NetworkManager;
+import org.photonvision.common.recording.MatchRecorder;
 import org.photonvision.common.util.TestUtils;
 import org.photonvision.server.Server;
 import org.photonvision.vision.apriltag.AprilTagFamily;
@@ -317,6 +318,9 @@ public class Main implements Callable<Integer> {
             logger.info("PhotonVision base functionality loaded -- smoketest complete");
             return 0;
         }
+
+        logger.debug("Loading MatchRecorder...");
+        MatchRecorder.start(conf.getHardwareSettings().recordMatches && !testMode);
 
         logger.debug("Loading SystemMonitor...");
         SystemMonitor.getInstance().logSystemInformation();
