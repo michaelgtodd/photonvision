@@ -68,11 +68,13 @@ python3 devTools/recording_to_video.py 0012_2027-03-06_14-05-09_NECMP_Q12.wpilog
 # The original JPEGs, for running detection again. Their names are the time in microseconds.
 python3 devTools/recording_to_video.py --pictures 0012_2027-03-06_14-05-09_NECMP_Q12.wpilog
 
-# A small copy without the pictures, for AdvantageScope
+# A small copy without the pictures, for AdvantageScope if the recording is over 2 GB
 python3 devTools/recording_to_video.py --without-pictures 0012_2027-03-06_14-05-09_NECMP_Q12.wpilog
 ```
 
-Open the small copy in AdvantageScope, or merge it with the robot's own log: both have the robot's clock. AdvantageScope can't show pictures from a log, but its Video tab can play the videos. All of them begin at the same time, which the tool prints.
+A normal recording opens directly in AdvantageScope. Its desktop app can't open files over 2 GB, so make the small copy of a match in analysis mode first. Either can be merged with the robot's own log: both have the robot's clock.
+
+AdvantageScope lists the pictures but can't show them. Its Video tab can play the videos. All of them begin at the same time, which the tool prints.
 
 ## What Is in Them
 
