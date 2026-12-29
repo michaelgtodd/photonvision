@@ -20,31 +20,20 @@ package org.photonvision.common.dataflow.networktables;
 import java.util.EnumSet;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
+import org.wpilib.hardware.hal.ControlWord;
 import org.wpilib.networktables.BooleanSubscriber;
 import org.wpilib.networktables.IntegerSubscriber;
 import org.wpilib.networktables.NetworkTable;
 import org.wpilib.networktables.NetworkTableEvent.Kind;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringSubscriber;
+import org.wpilib.networktables.StructSubscriber;
 
 // Helper to print when the robot transitions modes
 public class NTDriverStation {
     private static final Logger logger = new Logger(NTDriverStation.class, LogGroup.NetworkTables);
 
-    // Copy since stuff was private
-    public record NtControlWord(
-            boolean m_enabled,
-            boolean m_autonomous,
-            boolean m_test,
-            boolean m_emergencyStop,
-            boolean m_fmsAttached,
-            boolean m_dsAttached) {
-        public NtControlWord() {
-            this(false, false, false, false, false, false);
-        }
-    }
-
-    private IntegerSubscriber ntControlWord;
+    private final StructSubscriber<ControlWord> controlWord;
 
     private StringSubscriber eventName;
     private IntegerSubscriber matchNumber;
@@ -53,45 +42,41 @@ public class NTDriverStation {
     private BooleanSubscriber isRedAlliance;
     private IntegerSubscriber stationNumber;
 
-    NtControlWord lastControlWord = new NtControlWord();
+    private String lastState = "disabled";
 
     public NTDriverStation(NetworkTableInstance inst) {
         NetworkTable fmsTable = inst.getTable("DriverStation");
-        this.ntControlWord = fmsTable.getIntegerTopic("FMSControlData").subscribe(0);
+        this.controlWord =
+                fmsTable.getStructTopic("ControlWord", ControlWord.struct)
+                        .subscribe(new ControlWord());
         this.eventName = fmsTable.getStringTopic("EventName").subscribe("");
         this.matchType = fmsTable.getIntegerTopic("MatchType").subscribe(0);
         this.matchNumber = fmsTable.getIntegerTopic("MatchNumber").subscribe(0);
         this.replayNumber = fmsTable.getIntegerTopic("ReplayNumber").subscribe(0);
 
-        this.isRedAlliance = fmsTable.getBooleanTopic("isRedAlliance").subscribe(true);
+        this.isRedAlliance = fmsTable.getBooleanTopic("IsRedAlliance").subscribe(true);
         this.stationNumber = fmsTable.getIntegerTopic("StationNumber").subscribe(0);
 
-        fmsTable.addListener(
-                "FMSControlData",
+        inst.addListener(
+                controlWord,
                 EnumSet.of(Kind.VALUE_ALL),
-                (table, key, event) -> {
-                    if (event.is(Kind.VALUE_ALL) && event.valueData.value.isInteger()) {
-                        // Logger totally isnt thread safe but whatevs
-                        var word =
-                                NTDriverStation.getControlWord(event.valueData.value.getInteger());
-
-                        printTransition(this.lastControlWord, word);
-                        printMatchData();
-                        this.lastControlWord = word;
-                    }
-                });
-
-        // Slight data race here but whatever
-        NtControlWord word = NTDriverStation.getControlWord(this.ntControlWord.get());
-
-        printTransition(this.lastControlWord, word);
-        printMatchData();
-        this.lastControlWord = word;
+                event -> printTransition(controlWord.get()));
+        printTransition(controlWord.get());
     }
 
-    private void printTransition(NtControlWord old, NtControlWord newWord) {
-        logger.info(
-                "ROBOT TRANSITIONED MODES! From " + old.toString() + " to " + newWord.toString());
+    private synchronized void printTransition(ControlWord word) {
+        String state = describe(word);
+        if (state.equals(lastState)) return;
+        logger.info("ROBOT TRANSITIONED MODES! From " + lastState + " to " + state);
+        lastState = state;
+        printMatchData();
+    }
+
+    static String describe(ControlWord word) {
+        String state = word.isEnabled() ? "enabled in " + word.getRobotMode() : "disabled";
+        if (word.isEStopped()) state += ", emergency-stopped";
+        if (word.isFMSAttached()) state += ", connected to the field";
+        return state;
     }
 
     private void printMatchData() {
@@ -124,27 +109,5 @@ public class NTDriverStation {
                         + ", Station: "
                         + station;
         logger.info(message);
-    }
-
-    // Copied from
-    // https://github.com/wpilibsuite/allwpilib/blob/07192285f65321a2f7363227a2216f09b715252d/hal/src/main/java/org/wpilib/hardware/hal/DriverStationJNI.java#L123C1-L140C4
-    // TODO: upstream!
-    /**
-     * Gets the current control word of the driver station.
-     *
-     * <p>The control work contains the robot state.
-     *
-     * @param controlWord the ControlWord to update
-     * @return
-     * @see "HAL_GetControlWord"
-     */
-    private static NtControlWord getControlWord(long word) {
-        return new NtControlWord(
-                (word & 1) != 0,
-                ((word >> 1) & 1) != 0,
-                ((word >> 2) & 1) != 0,
-                ((word >> 3) & 1) != 0,
-                ((word >> 4) & 1) != 0,
-                ((word >> 5) & 1) != 0);
     }
 }

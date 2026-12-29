@@ -57,6 +57,7 @@ import org.photonvision.common.hardware.Platform;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.networking.NetworkManager;
+import org.photonvision.common.recording.MatchRecorder;
 import org.photonvision.common.util.ShellExec;
 import org.photonvision.common.util.TimedTaskManager;
 import org.photonvision.common.util.file.ProgramDirectoryUtilities;
@@ -398,6 +399,46 @@ public class RequestHandler {
             ctx.result("Unable to overwrite the existing program with the new program.");
             ctx.status(500);
             logger.error("Unable to overwrite the existing program with the new program.", e);
+        }
+    }
+
+    /** What to change of the match recorder. What is null stays as it is. */
+    @Json
+    record RecorderSettingsRequest(Boolean recordMatches, Boolean analysisMode) {}
+
+    public static void onRecorderStatusRequest(Context ctx) {
+        var recorder = MatchRecorder.get();
+        if (recorder == null) {
+            ctx.status(503);
+            ctx.result("The match recorder is not running");
+            return;
+        }
+        ctx.json(recorder.status());
+    }
+
+    public static void onRecorderSettingsRequest(Context ctx) {
+        var recorder = MatchRecorder.get();
+        if (recorder == null) {
+            ctx.status(503);
+            ctx.result("The match recorder is not running");
+            return;
+        }
+        try {
+            var request = ctx.bodyAsClass(RecorderSettingsRequest.class);
+            if (request.recordMatches() != null) {
+                recorder.setRecordMatches(request.recordMatches());
+                var config = ConfigProvider.getInstance();
+                config.getConfig().getHardwareSettings().recordMatches = request.recordMatches();
+                config.requestSave();
+            }
+            if (request.analysisMode() != null) {
+                recorder.setAnalysisMode(request.analysisMode());
+            }
+            ctx.json(recorder.status());
+        } catch (IllegalStateException | JsonException e) {
+            ctx.status(400);
+            ctx.result("The match recorder's settings were malformed");
+            logger.error("The match recorder's settings were malformed", e);
         }
     }
 

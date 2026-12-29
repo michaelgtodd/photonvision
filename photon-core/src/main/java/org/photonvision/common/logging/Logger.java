@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.photonvision.common.configuration.PathManager;
 import org.photonvision.common.dataflow.DataChangeService;
@@ -74,6 +75,7 @@ public class Logger {
 
     private static final List<Pair<String, LogLevel>> uiBacklog = new ArrayList<>();
     private static boolean connected = false;
+    private static volatile Consumer<String> listener;
 
     private final String className;
     private final LogGroup group;
@@ -171,6 +173,11 @@ public class Logger {
         }
     }
 
+    /** Also gives every message to this. It must not log anything itself. */
+    public static void setListener(Consumer<String> newListener) {
+        listener = newListener;
+    }
+
     public static void setLevel(LogGroup group, LogLevel newLevel) {
         levelMap.put(group, newLevel);
     }
@@ -182,6 +189,8 @@ public class Logger {
             var formattedMessage = format(message, level, group, clazz, shouldColor);
             a.log(formattedMessage, level);
         }
+        var listener = Logger.listener;
+        if (listener != null) listener.accept(format(message, level, group, clazz, false));
         if (!connected) {
             synchronized (uiBacklog) {
                 uiBacklog.add(Pair.of(format(message, level, group, clazz, false), level));

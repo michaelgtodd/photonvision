@@ -127,6 +127,7 @@ compile_commands.json
 .gradle
 .gradle/*
 photonvision_config*
+photonvision_recordings/
 bin*/
 build*/
 

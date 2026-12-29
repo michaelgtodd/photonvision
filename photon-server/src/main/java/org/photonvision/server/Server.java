@@ -137,6 +137,8 @@ public class Server {
         app.post("/api/settings/hardwareSettings", RequestHandler::onHardwareSettingsRequest);
         app.post("/api/settings/networkConfig", RequestHandler::onNetworkConfigRequest);
         app.post("/api/settings/fieldLayout", RequestHandler::onFieldLayoutRequest);
+        app.get("/api/recorder", RequestHandler::onRecorderStatusRequest);
+        app.post("/api/recorder", RequestHandler::onRecorderSettingsRequest);
         app.post("/api/settings/general", RequestHandler::onGeneralSettingsRequest);
         app.post("/api/settings/camera", RequestHandler::onCameraSettingsRequest);
         app.post("/api/settings/camera/setNickname", RequestHandler::onCameraNicknameChangeRequest);

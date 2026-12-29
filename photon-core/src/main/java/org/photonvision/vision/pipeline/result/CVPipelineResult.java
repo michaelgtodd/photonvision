@@ -29,6 +29,16 @@ import org.photonvision.vision.target.TrackedTarget;
 import org.wpilib.networktables.NetworkTablesJNI;
 
 public class CVPipelineResult implements Releasable {
+    /**
+     * An AprilTag as the detector saw it.
+     *
+     * @param decisionMargin how clearly it was read
+     * @param accepted whether it is also in the targets, so within the pipeline's limits
+     * @param corners x and y of the four corners in pixels
+     */
+    public record Detection(
+            int id, int hamming, double decisionMargin, boolean accepted, double[] corners) {}
+
     public final long sequenceID;
     private long imageCaptureTimestampNanos;
     public final double processingNanos;
@@ -40,6 +50,8 @@ public class CVPipelineResult implements Releasable {
     // frame), and the controller's status for the UI (null when there is none)
     public TagExposureSample tagExposureSample = null;
     public Map<String, Object> autoExposureStatus = null;
+    // Every tag that was decoded, also those that the pipeline then rejected, for the recorder
+    public List<Detection> detections = List.of();
     public final List<String> objectDetectionClassNames;
 
     public CVPipelineResult(
