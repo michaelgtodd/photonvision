@@ -1,8 +1,8 @@
 name: Dependency Submission
 
 on:
-  push:
-    branches: [ 'main' ]
+  # Only by hand: GitHub turns Actions off in forks that use a lot of it. See vendordep/README.md
+  workflow_dispatch:
 
 permissions:
   contents: write

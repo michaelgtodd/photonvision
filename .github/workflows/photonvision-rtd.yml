@@ -1,8 +1,9 @@
 name: PhotonVision ReadTheDocs Checks
 
 on:
-  push:
+  # Not on pushes: GitHub turns Actions off in forks that use a lot of it. See vendordep/README.md
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}

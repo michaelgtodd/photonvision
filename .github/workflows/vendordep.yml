@@ -1,14 +1,11 @@
 # PhotonLib from this fork, as a vendordep on GitHub Pages. Nothing here goes to PhotonVision or to PyPI, and it needs no secrets.
 #
-# A push that changes the library builds and checks everything, and publishes nothing.
+# It only runs by hand. Without a version it builds and checks everything, and publishes nothing.
 # To publish: Actions > Vendordep > Run workflow, on main, with a version like v2027.0.0-ck.1.
 # The release photonlib-v2027.0.0-ck.1 has the files for good. The web page is put together again from all releases.
 name: Vendordep
 
 on:
-  push:
-    branches: [main, vendordep]
-    paths: [photon-lib/**, photon-targeting/**, photon-serde/**, shared/**, build.gradle, vendordep/**, .github/workflows/vendordep.yml]
   workflow_dispatch:
     inputs:
       version:

@@ -4,8 +4,8 @@ permissions:
   id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
 
 on:
-  push:
-  pull_request:
+  # Only by hand: GitHub turns Actions off in forks that use a lot of it. See vendordep/README.md
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}

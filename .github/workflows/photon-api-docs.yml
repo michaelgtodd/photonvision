@@ -1,9 +1,8 @@
 name: Photon API Documentation
 
 on:
-  # Run on pushes to main and pushed tags, and on pull requests against main, but ignore the docs folder
-  push:
-  pull_request:
+  # Only by hand: GitHub turns Actions off in forks that use a lot of it. See vendordep/README.md
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}

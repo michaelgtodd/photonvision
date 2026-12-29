@@ -1,9 +1,9 @@
 name: Build
 
 on:
-  # Run on pushes to main and pushed tags, and on pull requests against main, but ignore the docs folder
-  push:
+  # Not on pushes: GitHub turns Actions off in forks that use a lot of it. See vendordep/README.md
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -159,6 +159,7 @@ jobs:
         run: ./gradlew test jacocoTestReport --stacktrace
   build-offline-docs:
     name: "Build Offline Docs"
+    if: github.event_name == 'workflow_dispatch'   # the jobs that need this one are skipped with it
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v6
@@ -186,6 +187,7 @@ jobs:
 
   build-photonlib-vendorjson:
     name: "Build Vendor JSON"
+    if: github.event_name == 'workflow_dispatch'   # the jobs that need this one are skipped with it
     runs-on: ubuntu-26.04
     needs: [validation]
     steps:
@@ -230,6 +232,7 @@ jobs:
             artifact-name: macOS
 
     name: "Photonlib - Build Host - ${{ matrix.artifact-name }}"
+    if: github.event_name == 'workflow_dispatch'   # the jobs that need this one are skipped with it
     runs-on: ${{ matrix.os }}
     needs: [validation]
     steps:
@@ -273,6 +276,7 @@ jobs:
     runs-on: ubuntu-26.04
     container: ${{ matrix.container }}
     name: "Photonlib - Build Docker - ${{ matrix.artifact-name }}"
+    if: github.event_name == 'workflow_dispatch'   # the jobs that need this one are skipped with it
     needs: [validation]
     steps:
       - uses: actions/checkout@v6

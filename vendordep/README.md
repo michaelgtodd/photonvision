@@ -27,5 +27,12 @@ Actions > Vendordep > Run workflow, on `main`, with a version like `v2027.0.0-ck
 `v2027.0.1-ck.1`: VS Code takes `ck.10` for older than `ck.9`. GitHub Pages must be on, with the source
 "GitHub Actions". If the last job fails, choose "Re-run failed jobs": it goes on where it stopped. A published version never changes.
 
-If no push starts anything: GitHub sometimes stops workflows in forks without telling the owner, and its settings still say Actions is
+## Automatic checks
+
+GitHub turns Actions off in forks that use a lot of it, so a push starts nothing here. Run the tests on your own computer before
+pushing to `main`. A pull request gets the build with its tests, the interface tests, the formatting and the docs checks. Everything
+else (PhotonLib and JARs for every system, images for other boards, the Python package, API docs, website) only runs by hand:
+Actions > the workflow > Run workflow.
+
+If nothing starts at all: GitHub sometimes stops workflows in forks without telling the owner, and its settings still say Actions is
 on. The Actions page only shows the notice and the button to turn them back on once all old workflow runs are deleted.
