@@ -35,7 +35,7 @@ public class AprilTagPipelineSettings extends AdvancedPipelineSettings {
     public int decisionMargin = 35;
     public boolean doMultiTarget = false;
     public boolean doSingleTargetAlways = false;
-    // Use the GPU detector (photon-gpu, NVIDIA Jetson) when it is installed
+    // Use the GPU detector (photon-gpu) when it is installed
     public boolean gpuDetector = false;
     // GPU detector: search the full-resolution image (decimate 1) even above 1024 px. Off: quad
     // finding at half resolution there, as before.

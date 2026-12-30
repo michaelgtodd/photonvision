@@ -143,12 +143,12 @@ const activeAlgorithm = computed(() => (napaFallback.value ? FiducialAlgorithm.U
         "
       />
       <template v-if="activeAlgorithm === FiducialAlgorithm.Umich">
-        <!-- Jetson: GPU detector and the far-field tiers -->
+        <!-- GPU detector and the far-field tiers -->
         <pv-switch
           v-model="currentPipelineSettings.gpuDetector"
           :switch-cols="interactiveCols"
           label="GPU detector"
-          tooltip="Detect on the GPU (NVIDIA Jetson with photon-gpu installed). Quad finding runs at decimate 2 above 1024 px; corners are refined at full resolution. Falls back to the CPU detector if the library is not available."
+          tooltip="Detect on the GPU (needs photon-gpu installed). Quad finding runs at decimate 2 above 1024 px; corners are refined at full resolution. Falls back to the CPU detector if the library is not available."
           @update:modelValue="
             (value: boolean | undefined) =>
               value !== undefined &&

@@ -23,10 +23,10 @@ import org.photonvision.common.logging.Logger;
 import org.wpilib.vision.apriltag.AprilTagDetection;
 
 /**
- * Team 971's CUDA AprilTag detector, from the photon-gpu library built on the Jetson
- * (photon-gpu/build.sh). Loaded on demand from {@code /opt/photonvision/lib/libphotongpu.so}
- * (system property {@code photon.gpu.lib} overrides); absent or unloadable means {@link
- * #isAvailable()} is false and pipelines fall back to the CPU detector.
+ * Team 971's CUDA AprilTag detector, from the photon-gpu library (photon-gpu/build.sh). Loaded on
+ * demand from {@code /opt/photonvision/lib/libphotongpu.so} (system property {@code photon.gpu.lib}
+ * overrides); absent or unloadable means {@link #isAvailable()} is false and pipelines fall back to
+ * the CPU detector.
  *
  * <p>Handles are per camera: each carries its own CUDA stream and decode worker pool.
  */
@@ -61,7 +61,7 @@ public class GpuAprilTagJNI {
      *
      * @param width frame width (multiple of 8)
      * @param height frame height (multiple of 8)
-     * @param decimate quad decimation, 2 at 1920x1200 (1 only for frames up to 1024x1024)
+     * @param decimate quad decimation, usually 2 (1 only for frames up to 1024x1024)
      * @param cpuThreads worker threads for the CPU decode stage
      * @param minWhiteBlackDiff quad threshold parameter, as in the CPU detector
      * @param refineEdges refine quad edges on the full-resolution image

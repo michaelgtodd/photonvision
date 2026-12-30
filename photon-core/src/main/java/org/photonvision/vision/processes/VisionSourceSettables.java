@@ -81,8 +81,8 @@ public abstract class VisionSourceSettables {
 
     /**
      * Whether the sensor runs its own auto exposure towards the brightness control's value, with a
-     * settable exposure cap (the AR0234 GMSL heads: their driver's ae_max_exposure control). Such a
-     * camera gets the tag-aware auto exposure.
+     * settable exposure cap (the driver's ae_max_exposure control). Such a camera gets the
+     * tag-aware auto exposure.
      */
     public boolean hasSensorAutoExposure() {
         return false;

@@ -267,7 +267,7 @@ export interface UiCameraConfiguration {
 
   cameraQuirks: QuirkyCamera;
   isCSICamera: boolean;
-  // the sensor runs its own auto exposure (AR0234 GMSL heads): Max Exposure and tag-aware modes
+  // the sensor runs its own auto exposure: Max Exposure and tag-aware modes
   hasSensorAutoExposure?: boolean;
 
   minExposureRaw: number;

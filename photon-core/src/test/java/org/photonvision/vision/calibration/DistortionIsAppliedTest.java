@@ -68,7 +68,7 @@ import org.wpilib.vision.apriltag.AprilTagPoseEstimate;
  */
 public class DistortionIsAppliedTest {
     private static final double FX = 1371, FY = 1374, CX = 981, CY = 640;
-    // A real calibration of one of our AR0234 heads
+    // A real calibration
     private static final double[] OPENCV8 = {
         -0.3175, 0.1357, -0.0001, -0.0002, 0.0345, 0.0632, -0.0677, 0.1275
     };

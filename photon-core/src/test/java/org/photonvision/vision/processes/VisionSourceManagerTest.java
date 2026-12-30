@@ -112,7 +112,7 @@ public class VisionSourceManagerTest {
         {
             var feed =
                     new PVCameraInfo.PVSecondaryFeedInfo(
-                            "/dev/v4l/by-path/gmsl-linkA-ar0234-0013", "gmsl-linkA-full", 5);
+                            "/dev/v4l/by-path/cameraA", "cameraA-full", 5);
 
             var str = Jsonb.instance().type(PVCameraInfo.class).toJson(feed);
             System.out.println(str);
@@ -140,20 +140,20 @@ public class VisionSourceManagerTest {
     @Test
     public void testSecondaryFeedsFollowRename() {
         try (var vsm = new TestVsm()) {
-            var parentPath = "/dev/v4l/by-path/gmsl-linkA";
-            var follows = disabledFeed(parentPath, "gmsl-linkA-full");
+            var parentPath = "/dev/v4l/by-path/cameraA";
+            var follows = disabledFeed(parentPath, "cameraA-full");
             var ownName = disabledFeed(parentPath, "long-range");
-            var blocked = disabledFeed(parentPath, "gmsl-linkA-wide");
-            var otherCamera = disabledFeed("/dev/v4l/by-path/gmsl-linkB", "gmsl-linkA-far");
-            var taken = disabledFeed("/dev/v4l/by-path/gmsl-linkB", "front-left-wide");
+            var blocked = disabledFeed(parentPath, "cameraA-wide");
+            var otherCamera = disabledFeed("/dev/v4l/by-path/cameraB", "cameraA-far");
+            var taken = disabledFeed("/dev/v4l/by-path/cameraB", "front-left-wide");
             vsm.registerLoadedConfigs(List.of(follows, ownName, blocked, otherCamera, taken));
 
-            vsm.renameSecondaryFeeds(parentPath, "gmsl-linkA", "front-left");
+            vsm.renameSecondaryFeeds(parentPath, "cameraA", "front-left");
 
             assertEquals("front-left-full", follows.nickname);
             assertEquals("long-range", ownName.nickname);
-            assertEquals("gmsl-linkA-wide", blocked.nickname); // front-left-wide is taken
-            assertEquals("gmsl-linkA-far", otherCamera.nickname);
+            assertEquals("cameraA-wide", blocked.nickname); // front-left-wide is taken
+            assertEquals("cameraA-far", otherCamera.nickname);
             assertEquals(
                     "front-left-full",
                     ConfigProvider.getInstance()

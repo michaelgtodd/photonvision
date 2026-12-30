@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build and install libphotongpu.so on the Jetson.
+# Build and install libphotongpu.so on the computer that runs it.
 #
 #   photon-gpu/build.sh [install prefix]      (default /opt/photonvision)
 #
-# Needs nvcc (JetPack's CUDA toolkit), cmake and a JDK for jni.h
+# Needs nvcc (CUDA toolkit), cmake and a JDK for jni.h
 # (openjdk-25-jdk-headless). PhotonVision loads the library from
 # <prefix>/lib/libphotongpu.so (system property photon.gpu.lib overrides).
 set -euo pipefail

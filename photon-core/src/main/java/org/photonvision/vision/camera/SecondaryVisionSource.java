@@ -80,7 +80,7 @@ public class SecondaryVisionSource extends VisionSource {
     }
 
     public static class SecondarySettables extends VisionSourceSettables {
-        // Until the parent's capture is up; the GMSL heads' mode.
+        // Until the parent's capture is up.
         private static final int DEFAULT_WIDTH = 1920, DEFAULT_HEIGHT = 1200;
 
         private final String parentPath;

@@ -34,12 +34,12 @@ import org.photonvision.vision.pipeline.AprilTagPipelineSettings;
 import org.photonvision.vision.pipeline.FiducialAlgorithm;
 
 /**
- * A 2026.3.4-format database from the Jetson bench (one GMSL head and its full-resolution secondary
- * feed, both on the GPU AprilTag detector) loads after the 2027 migrations: the feed is still a
- * feed of the same camera, and the GPU settings survive.
+ * A 2026.3.4-format database (one camera and its full-resolution secondary feed, both on the GPU
+ * AprilTag detector) loads after the 2027 migrations: the feed is still a feed of the same camera,
+ * and the GPU settings survive.
  */
 public class SecondaryFeedMigrationTest {
-    static final String HEAD_PATH = "/dev/v4l/by-path/gmsl-linkA-ar0234-0013";
+    static final String HEAD_PATH = "/dev/v4l/by-path/cameraA";
 
     @TempDir private Path tmpDir;
 
@@ -59,12 +59,12 @@ public class SecondaryFeedMigrationTest {
         assertEquals(2, cameras.size());
         var head =
                 cameras.stream()
-                        .filter(c -> c.nickname.equals("gmsl-linkA"))
+                        .filter(c -> c.nickname.equals("cameraA"))
                         .findFirst()
                         .orElseThrow();
         var feed =
                 cameras.stream()
-                        .filter(c -> c.nickname.equals("gmsl-linkA-full"))
+                        .filter(c -> c.nickname.equals("cameraA-full"))
                         .findFirst()
                         .orElseThrow();
 
@@ -73,9 +73,9 @@ public class SecondaryFeedMigrationTest {
 
         var info = assertInstanceOf(PVCameraInfo.PVSecondaryFeedInfo.class, feed.matchedCameraInfo);
         assertEquals(HEAD_PATH, info.parentPath);
-        assertEquals("gmsl-linkA-full", info.name);
+        assertEquals("cameraA-full", info.name);
         assertEquals(5.0, info.maxFps);
-        assertEquals(HEAD_PATH + "#gmsl-linkA-full", info.uniquePath());
+        assertEquals(HEAD_PATH + "#cameraA-full", info.uniquePath());
 
         var headPipe =
                 assertInstanceOf(AprilTagPipelineSettings.class, head.pipelineSettings.get(0));
@@ -96,9 +96,11 @@ public class SecondaryFeedMigrationTest {
 
     @Test
     public void migratesAndRoundTrips() throws IOException {
-        var folder = tmpDir.resolve("2026.3.4-jetson-feeds");
+        var folder = tmpDir.resolve("2026.3.4-secondary-feeds");
         FileUtils.copyDirectory(
-                TestUtils.getConfigDirectoriesPath(false).resolve("2026.3.4-jetson-feeds").toFile(),
+                TestUtils.getConfigDirectoriesPath(false)
+                        .resolve("2026.3.4-secondary-feeds")
+                        .toFile(),
                 folder.toFile());
 
         check(load(folder));

@@ -1,7 +1,7 @@
 # photon-gpu
 
-Team 971's CUDA AprilTag detector as a JNI library for PhotonVision on NVIDIA
-Jetson (Orin, JetPack 7 / CUDA 13). It is loaded by
+Team 971's CUDA AprilTag detector as a JNI library for PhotonVision
+(CUDA 13). It is loaded by
 `org.photonvision.jni.GpuAprilTagJNI` from
 `/opt/photonvision/lib/libphotongpu.so`. `AprilTagDetectionGpuPipe` uses it
 when an AprilTag pipeline has "GPU detector" enabled.
@@ -10,10 +10,10 @@ when an AprilTag pipeline has "GPU detector" enabled.
 corner refinement use the full-resolution image.
 - The pipeline's `gpuFullResolution` runs quad finding at decimate 1.
 - The packed point keys (11-bit coordinates, dense 19-bit blob ids) allow up
-  to 2048x2048, so 1920x1200 works.
+  to 2048x2048.
 - `GpuDetector::SetMinBlobSize` comes from the pipeline's `gpuMinBlobSize`,
   default 971's fixed 25. About 100 and a `gpuMinWhiteBlackDiff` of 20 suit
-  full resolution on the AR0234 heads.
+  full resolution.
 
 **Zero-copy capture.** `src/GpuCapture.{h,cu}` is a table of functions handed
 to `V4l2LatestFrame` in photon-targeting, which does not link CUDA:
@@ -22,19 +22,8 @@ to `V4l2LatestFrame` in photon-targeting, which does not link CUDA:
   it to 8 bits on the GPU into a pinned buffer.
 - `DetectGrayDirect()` then detects on that buffer in place.
 
-Offline on an Orin Nano Super at 1920x1200 and decimate 2 (2026-09-11): about
-7 ms per frame for one camera, and about 200 fps in total across four in
-parallel. Rates on the robot are in the camera repository's
-`docs/photonvision.md`.
-
-**Building.** On the robot the library is built with the camera repository's
-`photonvision/jetson-build/build-gpu-sm87.sh`
-(github.com/michaelgtodd/jetson-gmsl-quad-ar0234). It builds for the Orin's
-sm_87 and runs the self-tests, but does not install. `build.sh` here also
-installs into `/opt/photonvision`. With CMake 3.28, though, the
-`CMakeLists.txt` default architecture (87) never applies, so `build.sh`
-builds sm_75 code that the driver JIT-compiles at load (about 11 s of CPU on
-a cold cache). Use the sm_87 script.
+**Building.** `build.sh` builds the library, runs the self-tests and installs into
+`/opt/photonvision`.
 
 | Directory | Origin | License |
 |---|---|---|
@@ -49,8 +38,7 @@ the code):
   instead of copying the grey image back from the device.
 - `971apriltag.cu`, `DetectGrayDirect()`: detects on a pinned image the GPU
   reads in place.
-- `points.h` and `971apriltag.{h,cu}`, for full resolution (the camera
-  repository's `experiments/apriltag-rate/compat/fullres.patch`):
+- `points.h` and `971apriltag.{h,cu}`, for full resolution:
   - 11-bit point coordinates;
   - dense 19-bit blob ids from an exclusive scan;
   - a 16-bit blob index;
@@ -64,14 +52,13 @@ the code):
   one.
 - `apriltag_detect.cu`, `QuadDecodeTask()`: frees the homographies that
   `quad_decode_index()` computes on its stack quad. The CPU detector frees
-  them with its quad list. Here they leaked ~13 KB per frame, 4 GB an hour on
-  four cameras, which rebooted the Jetson hourly.
+  them with its quad list. Here they leaked ~13 KB per frame.
 
 ## Health
 
-- `build.sh` (and the sm_87 build script) runs `photongpu-selftest` on the freshly built library (300
+- `build.sh` runs `photongpu-selftest` on the freshly built library (300
   frames of a tagless synthetic frame, and `PHOTONGPU_SELFTEST_FRAME=<raw
-  grey 1920x1200>` for a frame with tags; `PHOTONGPU_SELFTEST_DECIMATE`
+  grey frame>` for a frame with tags; `PHOTONGPU_SELFTEST_DECIMATE`
   picks 1 or 2) and installs only if no CUDA call
   fails and the malloc heap does not grow with the frame count. The
   installed copy is `/opt/photonvision/bin/photongpu-selftest [w h

@@ -69,7 +69,7 @@ const currentStreamResolutionIndex = computed<number>({
     });
   }
 });
-// Cameras whose sensor runs its own auto exposure (the AR0234 GMSL heads) get a three-way exposure
+// Cameras whose sensor runs its own auto exposure get a three-way exposure
 // mode; the tag-aware mode (AprilTag pipelines) adds Preferred Exposure, Tag Brightness and Minimum
 // Tag Contrast.
 const sensorAE = computed(() => useCameraSettingsStore().currentCameraSettings.hasSensorAutoExposure === true);

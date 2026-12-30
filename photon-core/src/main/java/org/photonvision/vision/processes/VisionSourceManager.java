@@ -250,7 +250,7 @@ public class VisionSourceManager implements AutoCloseable {
     /**
      * The name a camera's secondary feed takes when the camera is renamed from oldName to newName:
      * a feed named oldName plus a suffix that starts with anything but a letter or digit (as in
-     * gmsl-linkA-full) keeps the suffix. Null for a feed with a name of its own.
+     * front-full) keeps the suffix. Null for a feed with a name of its own.
      */
     static String followingFeedName(String feedName, String oldName, String newName) {
         if (feedName == null || oldName == null || oldName.isEmpty()) return null;

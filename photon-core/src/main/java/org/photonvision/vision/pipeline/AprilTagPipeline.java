@@ -70,11 +70,11 @@ public class AprilTagPipeline extends CVPipeline<CVPipelineResult, AprilTagPipel
     private CVPipe<Frame, List<AprilTagDetection>, AprilTagPipelineSettings> detectionPipe;
     private CVPipe<AprilTagDetection, AprilTagPoseEstimate, PoseEstimatorPipeParams>
             poseEstimatorPipe;
-    // The GPU detector (photon-gpu on a Jetson); created on first use, kept for the pipeline's life
+    // The GPU detector (photon-gpu); created on first use, kept for the pipeline's life
     private AprilTagDetectionGpuPipe gpuDetectionPipe = null;
     private boolean useGpuDetector = false;
 
-    // Tiers 2 and 3 (see docs/apriltag-rate-plan.md in jetson-gmsl-quad-ar0234): a background
+    // Tiers 2 and 3: a background
     // full-resolution search of the far-field band seeds a per-frame full-resolution ROI
     // re-detection of tags the main detector did not see.
     private FarFieldSearch farFieldSearch = null;

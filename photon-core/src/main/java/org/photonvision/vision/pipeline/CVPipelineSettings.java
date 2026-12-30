@@ -48,8 +48,8 @@ public class CVPipelineSettings implements Cloneable {
     // from 30 to 90; 50 leaves headroom under spotlights and uses less gain),
     public boolean cameraTagAwareExposure = false;
     public int cameraTagWhiteTarget = 50;
-    // the exposure the AE stays at or under while it has gain to spare, in exposure units (us on
-    // the AR0234 heads; 1 ms keeps the smear of a robot driving 4.5 m/s past a tag 2 m away under
+    // the exposure the AE stays at or under while it has gain to spare, in exposure units (often
+    // us; 1 ms keeps the smear of a robot driving 4.5 m/s past a tag 2 m away under
     // half a tag cell out to 5 m), going past it only when the light demands it,
     public double cameraPreferredExposureRaw = 1000;
     // and the tags' white minus black, in percent of full scale, worth more exposure (motion

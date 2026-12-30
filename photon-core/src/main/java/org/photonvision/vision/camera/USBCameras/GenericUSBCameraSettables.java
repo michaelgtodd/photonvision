@@ -255,7 +255,7 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
 
     @Override
     public void setBrightness(int brightness) {
-        // A raw sensor (a CSI/GMSL head behind a VI node, say) has no brightness control at all.
+        // A raw sensor may have no brightness control at all.
         // cscore still creates a placeholder "brightness" property for it, and writing that fails
         // with an ioctl error every time a pipeline is applied. Skip it like any other absent
         // property rather than log an exception for a control that does not exist.
@@ -280,12 +280,11 @@ public class GenericUSBCameraSettables extends VisionSourceSettables {
         softSet("gain", gain);
     }
 
-    // The AR0234 GMSL heads' driver (jetson-gmsl-quad-ar0234) adds this control; any camera that
-    // has it runs its auto exposure on the sensor, with brightness as its target.
+    // Some sensor drivers add this control; any camera that has it runs its
+    // auto exposure on the sensor, with brightness as its target.
     private static final String PROP_AE_MAX_EXPOSURE = "ae_max_exposure";
     private static final String PROP_AE_PREFERRED_EXPOSURE = "ae_preferred_exposure";
-    // The AR0234's AE stops raising analog gain at 10.67x (its 0x38 code), short of the 16x the
-    // sensor has in manual mode.
+    // The sensor's AE stops raising analog gain here, short of what it has in manual mode.
     private static final double AE_MAX_GAIN = 10.67;
 
     @Override
