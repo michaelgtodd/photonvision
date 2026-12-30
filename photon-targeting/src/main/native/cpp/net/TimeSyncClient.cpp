@@ -192,7 +192,8 @@ void wpi::tsp::TimeSyncClient::Start() {
   m_pingTimer->timeout.connect(&wpi::tsp::TimeSyncClient::Tick, this);
 
   m_loopRunner.ExecSync([this](wpi::net::uv::Loop&) {
-    m_pingTimer->Start(0ms, std::min(m_loopDelay, kBurstDelay));
+    // In brackets, because Windows has a macro called min
+    m_pingTimer->Start(0ms, (std::min)(m_loopDelay, kBurstDelay));
   });
 }
 
