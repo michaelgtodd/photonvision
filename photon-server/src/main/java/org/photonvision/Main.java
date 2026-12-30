@@ -211,6 +211,7 @@ public class Main implements Callable<Integer> {
                         + (Platform.isRaspberryPi()
                                 ? (" (Pi " + PiVersion.getPiVersion() + ")")
                                 : ""));
+        BuildInfo.lines().forEach(logger::info);
 
         if (OsImageData.IMAGE_METADATA.isPresent()) {
             logger.info("PhotonVision image data: " + OsImageData.IMAGE_METADATA.get());

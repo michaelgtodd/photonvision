@@ -101,3 +101,5 @@ task writeCurrentVersion {
 sourceSets.main.java.srcDir "${buildDir}/generated/java/"
 
 compileJava.dependsOn writeCurrentVersion
+
+apply from: "${rootDir}/shared/buildInfo.gradle"

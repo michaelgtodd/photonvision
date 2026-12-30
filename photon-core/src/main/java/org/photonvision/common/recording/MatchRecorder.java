@@ -43,6 +43,7 @@ import org.opencv.core.MatOfInt;
 import org.opencv.core.Size;
 import org.opencv.imgcodecs.Imgcodecs;
 import org.opencv.imgproc.Imgproc;
+import org.photonvision.BuildInfo;
 import org.photonvision.PhotonVersion;
 import org.photonvision.common.configuration.ConfigProvider;
 import org.photonvision.common.configuration.PathManager;
@@ -247,6 +248,7 @@ public final class MatchRecorder implements AutoCloseable {
         skippedPublisher = RecorderTopics.skippedPictures(nt).publish();
 
         state("/photonvision/version", "string", PhotonVersion.versionString);
+        state("/photonvision/build", "json", BuildInfo.json());
         publishMode();
     }
 

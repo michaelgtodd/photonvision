@@ -62,3 +62,22 @@ These entries are global, meaning that they should be called on the main `photon
 | Key       | Type  | Description                                              |
 | --------- | ----- | -------------------------------------------------------- |
 | `ledMode` | `int` | Sets the LED Mode (-1: default, 0: off, 1: on, 2: blink) |
+
+### Which Build Is Running
+
+:::{note}
+Only our fork of PhotonVision has this.
+:::
+
+These entries are in the subtable `.build/<hostname>` of the main `photonvision` table, all of type `string`. PhotonVision publishes them once when it starts. They stay after it disconnects, so every log of NetworkTables has them. PhotonVision's own log has the same at its start.
+
+| Key                                     | Description                                                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Version`, `Commit`, `Branch`           | The code that was built.                                                                                          |
+| `CommitTime`, `BuildTime`               | In UTC. Building the same code again in the same folder keeps the first time.                                     |
+| `Dirty`                                 | `true` if files were different from the commit, `false` if not, `unknown` if git could not tell.                  |
+| `ChangeCount`, `Changes`, `ChangesHash` | How many files that is, their names (at most 50), and a hash of what was in them: the same hash is the same code. |
+| `BuiltBy`                               | The address of the CI run, or `local build`.                                                                      |
+| `Platform`, `JavaVersion`, `Libraries`  | What it was built for, the Java it runs on, and the versions of its native libraries.                             |
+| `Note`                                  | Why something is `unknown`. Otherwise empty.                                                                      |
+| `Json`                                  | Everything as JSON.                                                                                               |

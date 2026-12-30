@@ -23,6 +23,7 @@ import io.avaje.jsonb.Jsonb;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
+import org.photonvision.BuildInfo;
 import org.photonvision.PhotonVersion;
 import org.photonvision.common.configuration.CameraConfiguration;
 import org.photonvision.common.configuration.ConfigProvider;
@@ -99,6 +100,9 @@ public class NetworkTablesManager {
                 m_fieldLayoutSubscriber, EnumSet.of(Kind.VALUE_ALL), this::onFieldLayoutChanged);
 
         ntDriverStation = new NTDriverStation(this.getNTInst());
+
+        BuildInfo.publish(
+                kRootTable.getSubTable(".build").getSubTable(CameraServerJNI.getHostname()));
 
         // This should start as false, since we don't know if there's a conflict yet
         conflictAlert.set(false);
