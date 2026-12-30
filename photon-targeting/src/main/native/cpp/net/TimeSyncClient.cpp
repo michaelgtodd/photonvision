@@ -60,7 +60,8 @@ void wpi::tsp::TimeSyncClient::UpdateStatistics(uint64_t pong_local_time,
   auto rtt2 = pong_local_time - ping.client_time;
   int64_t serverTimeOffsetUs = pong.server_time - rtt2 / 2 - ping.client_time;
 
-  auto filtered = m_lastOffsets.Calculate(serverTimeOffsetUs);
+  auto filtered =
+      m_offsetFilter.Calculate(pong_local_time, serverTimeOffsetUs, rtt2);
 
   // wpi::util::println("Ping-ponged! RTT2 {} uS, offset {}/filtered offset {}
   // uS", rtt2,

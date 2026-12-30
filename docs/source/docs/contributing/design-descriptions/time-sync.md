@@ -70,6 +70,8 @@ When the server receives a **TSP Ping Message** from any client, it shall respon
 
 When the client receives a **TSP Pong Message** from the server, it shall verify that the `Client Local Time` corresponds to the currently in-flight TSP Ping message; if not, it shall drop this packet. The round trip time (RTT) shall be computed from the delta between the message's data value and the current local time.  If the RTT is less than that from previous measurements, the client shall use the timestamp in the message plus ½ the RTT as the server time equivalent to the current local time, and use this equivalence to compute server time base timestamps from local time for future messages.
 
+PhotonVision keeps the last two minutes of measurements and uses the one that can be least wrong by now: half its RTT, plus 100 microseconds for each second of age, because the clocks do not run at exactly the same speed. A median would not do: a busy network delays many replies in a row, all in the same direction. If a new measurement contradicts the kept ones by more than all of their possible errors, a clock was set, and the kept ones are dropped.
+
 ## Transport
 
 Communication between server and clients shall occur over the User Datagram Protocol (UDP) Port 5810.
@@ -106,7 +108,7 @@ Clients may publish statistics to NetworkTables. If they do, they shall publish 
 | ping_tx_count | Integer | The total number of TSP Ping packets transmitted |
 | ping_rx_count | Integer | The total number of TSP Ping packets received |
 | pong_rx_time_ns | Integer | The time, in client local time, that the last pong was received |
-| rtt2_ns | Integer | The time in ns from last complete (ping transmission to pong reception) |
+| rtt2_ns | Integer | The time in ns from last complete (ping transmission to pong reception). That measurement's offset is wrong by at most half of this |
 
 PhotonVision has chosen to publish to the sub-table `/photonvision/.timesync/{DEVICE_HOSTNAME}`. Future implementations of this protocol may decide to implement this as a structured data type.
 

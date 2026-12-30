@@ -24,13 +24,13 @@
 #include <mutex>
 #include <string>
 
-#include <wpi/math/filter/MedianFilter.hpp>
 #include <wpi/net/EventLoopRunner.hpp>
 #include <wpi/net/uv/Buffer.hpp>
 #include <wpi/net/uv/Timer.hpp>
 #include <wpi/net/uv/Udp.hpp>
 #include <wpi/util/Logger.hpp>
 
+#include "ClockOffsetFilter.h"
 #include "TimeSyncStructs.h"
 
 namespace wpi {
@@ -69,8 +69,7 @@ class TimeSyncClient {
   // We only allow the most recent ping to stay alive, so only keep track of it
   TspPing m_lastPing{};
 
-  // 30s is a reasonable guess
-  wpi::math::MedianFilter<int64_t> m_lastOffsets{30};
+  ClockOffsetFilter m_offsetFilter{};
 
   void Tick();
 
