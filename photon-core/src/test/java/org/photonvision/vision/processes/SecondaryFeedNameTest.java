@@ -30,20 +30,20 @@ public class SecondaryFeedNameTest {
 
     @Test
     public void feedNamedAfterItsCameraFollows() {
-        assertEquals("front-left-full", follow("gmsl-linkA-full", "gmsl-linkA", "front-left"));
-        assertEquals("gmsl-linkA-full", follow("front-left-full", "front-left", "gmsl-linkA"));
+        assertEquals("front-left-full", follow("cameraA-full", "cameraA", "front-left"));
+        assertEquals("cameraA-full", follow("front-left-full", "front-left", "cameraA"));
         assertEquals("Front Left (far)", follow("Cam A (far)", "Cam A", "Front Left"));
         assertEquals("left_full", follow("cam_full", "cam", "left"));
     }
 
     @Test
     public void feedWithANameOfItsOwnKeepsIt() {
-        assertNull(follow("long-range", "gmsl-linkA", "front-left"));
+        assertNull(follow("long-range", "cameraA", "front-left"));
         // a prefix of a longer word is not the camera's name
-        assertNull(follow("gmsl-linkAB-full", "gmsl-linkA", "front-left"));
+        assertNull(follow("cameraAB-full", "cameraA", "front-left"));
         assertNull(follow("Apple", "A", "B"));
-        assertNull(follow("gmsl-linkA", "gmsl-linkA", "front-left"));
-        assertNull(follow("gmsl-linkA-full", "", "front-left"));
-        assertNull(follow(null, "gmsl-linkA", "front-left"));
+        assertNull(follow("cameraA", "cameraA", "front-left"));
+        assertNull(follow("cameraA-full", "", "front-left"));
+        assertNull(follow(null, "cameraA", "front-left"));
     }
 }

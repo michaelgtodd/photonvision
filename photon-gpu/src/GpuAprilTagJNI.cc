@@ -95,8 +95,8 @@ extern "C" {
  *
  * decimate is 1 (quad finding at full resolution, the pipeline's
  * gpuFullResolution) or 2. The packed point encoding (points.h: 11-bit x/y,
- * dense 19-bit blob ids) limits the thresholded image to 2048x2048, so
- * 1920x1200 works at decimate 1. Before the wider keys (10-bit x/y, 20-bit
+ * dense 19-bit blob ids) limits the thresholded image to 2048x2048, which
+ * works at decimate 1. Before the wider keys (10-bit x/y, 20-bit
  * union-find representatives) tags past x = 1023 were silently lost at
  * decimate 1. minBlobSize is the smallest blob that makes boundary points
  * (971's fixed 25 by default).

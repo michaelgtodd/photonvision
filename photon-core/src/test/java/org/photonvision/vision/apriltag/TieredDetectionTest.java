@@ -38,7 +38,7 @@ import org.wpilib.vision.apriltag.AprilTagDetection;
 import org.wpilib.vision.apriltag.AprilTagDetector;
 
 /**
- * Tiers 2 and 3 on synthetic frames: small, blurred tag36h11 markers on a noisy 1920x1200 grey
+ * Tiers 2 and 3 on synthetic frames: small, blurred tag36h11 markers on a noisy, large grey
  * background, like the far-field frames used for the bench experiments.
  */
 public class TieredDetectionTest {

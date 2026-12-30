@@ -296,7 +296,7 @@ export interface AprilTagPipelineSettings extends PipelineSettings {
   tagFamily: AprilTagFamily;
   doMultiTarget: boolean;
   doSingleTargetAlways: boolean;
-  // Jetson: GPU detector and the far-field tiers
+  // GPU detector and the far-field tiers
   gpuDetector: boolean;
   farFieldEnabled: boolean;
   farFieldRateHz: number;

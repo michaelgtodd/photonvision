@@ -2,7 +2,7 @@
 //
 // V4l2LatestFrame (photon-targeting) streams a Y16 camera on cscore's
 // descriptor and keeps the newest filled buffer. The CPU reads those buffers
-// (the driver's uncached mmap) at about 1 GB/s, so converting a 1920x1200
+// (the driver's uncached mmap) at about 1 GB/s, so converting a large
 // frame to 8 bits there costs 4.5 ms even with NEON. The GPU reads the same
 // buffer, once registered with CUDA, in a fraction of a millisecond.
 //

@@ -13,12 +13,12 @@ PhotonVision records what the cameras see around every time the robot is enabled
 
 ## Normal and Analysis Mode
 
-| Mode     | Pictures              | A match with four cameras | Use                                                                  |
+| Mode     | Pictures              | A match, all cameras      | Use                                                                  |
 | -------- | --------------------- | ------------------------- | -------------------------------------------------------------------- |
 | Normal   | half size, 15 fps     | about 0.6 GB              | Every match                                                          |
 | Analysis | **full size, 30 fps** | about 5 GB                | Running detection again on the pictures, also for tags that are far away |
 
-Measured on our camera board with four 1920x1200 cameras in the shop: brighter places make larger pictures. The cameras stay at 117 fps in both modes. Normal mode takes about 0.1 of a processor core, analysis mode about 0.8.
+Sizes are examples: more or larger cameras and brighter places make larger files. Normal mode takes little processor time, analysis mode more. Neither slows the cameras down.
 
 ### Turning Analysis Mode On
 
@@ -47,7 +47,7 @@ Switch it off in the same way. It is also off after PhotonVision or the camera c
 
 ## Getting the Recordings
 
-They are in `photonvision_recordings`, next to `photonvision_config`. On our camera board that is `/opt/photonvision/photonvision_recordings`. The settings page shows the folder and the newest file.
+They are in `photonvision_recordings`, next to `photonvision_config`. For example `/opt/photonvision/photonvision_recordings`. The settings page shows the folder and the newest file.
 
 ```bash
 scp "<user>@<camera board>:/opt/photonvision/photonvision_recordings/0012_*" .

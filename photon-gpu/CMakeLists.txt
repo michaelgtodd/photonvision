@@ -1,5 +1,5 @@
 # photon-gpu: Team 971's CUDA AprilTag detector as a JNI library for
-# PhotonVision on NVIDIA Jetson. Built ON the Jetson (needs nvcc and a JDK):
+# PhotonVision. Built on the computer that runs it (needs nvcc and a JDK):
 #
 #   photon-gpu/build.sh          # -> build/libphotongpu.so, installed to /opt/photonvision/lib
 #

@@ -19,10 +19,9 @@
  * Newest-frame capture for 16-bit grey (Y16) V4L2 cameras.
  *
  * cscore's USB camera copies every frame it dequeues into its own image
- * (SourceImpl::PutFrame), whether or not a sink will ever use it. For a
- * 1920x1200 Y16 head that is 4.6 MB per frame; at 117 fps on four heads it
- * cost about 2.2 cores on a Jetson Orin Nano, most of it on frames the
- * pipeline never processed.
+ * (SourceImpl::PutFrame), whether or not a sink will ever use it. With
+ * large, fast Y16 cameras that takes a lot of processor time, most of it on
+ * frames the pipeline never processed.
  *
  * cscore only dequeues while one of its sinks is enabled, and keeps the
  * device open with its buffers allocated either way (controls keep working
@@ -155,7 +154,7 @@ class PinnedPool final : public cv::MatAllocator {
     ops_->pinned_free(p);
   }
 
-  // Enough for every frame in flight on four cameras (vision loop, stream
+  // Enough for every frame in flight on several cameras (vision loop, stream
   // thread, a second feed) without allocating in steady state.
   static constexpr size_t kKeep = 24;
   const PhotonGpuCaptureOps* ops_;
@@ -356,12 +355,12 @@ bool Attach(Grabber& g) {
   return true;
 }
 
-// The VI driver (nvidia-oot vi5_fops.c, vi5_capture_dequeue) hands a capture
+// Some capture drivers hand a capture
 // request that times out (2.5 s without a frame) back to videobuf2 as QUEUED:
 // it is then on neither the driver's capture list nor the done list, so it is
 // lost to both sides until the stream is stopped. Once every buffer has timed
-// out the stream is silent for good, even after frames resume (seen on two
-// heads at PhotonVision start-up; reproduced by pausing a sensor for 12 s).
+// out the stream is silent for good, even after frames resume (seen at
+// PhotonVision start-up; reproduced by pausing a sensor for 12 s).
 // So restart the stream whenever no frame has come for kStall, before the
 // driver's timeout can fire; that is far longer than any frame interval the
 // heads run at. After STREAMON the sensor and the deserializer pipe are
@@ -505,7 +504,7 @@ Java_org_photonvision_jni_V4l2LatestFrame_create
 
 // Keeps the top 8 bits of each 16-bit sample. The capture buffer is the
 // driver's uncached mmap, which the CPU reads at about 1 GB/s: cv::Mat::convertTo
-// (scaled, through float) took 18.9 ms per 1920x1200 frame from it, this 4.5 ms
+// (scaled, through float) took 18.9 ms per large frame from it, this 4.5 ms
 // (experiments/apriltag-rate/bench_capture_read.c in the bench repository).
 static void NarrowTop8(const uint16_t* in, uint8_t* out, size_t n) {
   size_t i = 0;
