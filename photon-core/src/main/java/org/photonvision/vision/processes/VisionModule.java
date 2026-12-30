@@ -48,6 +48,7 @@ import org.photonvision.common.hardware.HardwareManager;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
 import org.photonvision.common.recording.MatchRecorder;
+import org.photonvision.common.sharing.FrameSharer;
 import org.photonvision.common.util.SerializationUtils;
 import org.photonvision.common.util.file.FileUtils;
 import org.photonvision.vision.calibration.CameraCalibrationCoefficients;
@@ -363,20 +364,33 @@ public class VisionModule implements AutoCloseable {
         }
     }
 
-    /** For the match recorder. Before anything is drawn on the frame. */
+    /**
+     * For the match recorder and for other programs on this computer. Before anything is drawn on
+     * the frame.
+     */
     private void record(Frame frame, AdvancedPipelineSettings settings) {
-        var recorder = MatchRecorder.get();
         // A secondary feed has the same pictures as its parent camera
-        if (recorder == null
-                || visionSource.getCameraConfiguration().matchedCameraInfo
-                        instanceof PVCameraInfo.PVSecondaryFeedInfo) return;
-        try {
-            String name = visionSource.getSettables().getConfiguration().nickname;
-            recorder.picture(name, frame);
-            recorder.settings(
-                    name, () -> Jsonb.instance().type(CVPipelineSettings.class).toJson(settings));
-        } catch (Exception e) {
-            logger.error("Could not record a picture", e);
+        if (visionSource.getCameraConfiguration().matchedCameraInfo
+                instanceof PVCameraInfo.PVSecondaryFeedInfo) return;
+        String name = visionSource.getSettables().getConfiguration().nickname;
+        var recorder = MatchRecorder.get();
+        if (recorder != null) {
+            try {
+                recorder.picture(name, frame);
+                recorder.settings(
+                        name,
+                        () -> Jsonb.instance().type(CVPipelineSettings.class).toJson(settings));
+            } catch (Exception e) {
+                logger.error("Could not record a picture", e);
+            }
+        }
+        var sharer = FrameSharer.get();
+        if (sharer != null) {
+            try {
+                sharer.picture(name, frame);
+            } catch (Exception e) {
+                logger.error("Could not share a picture", e);
+            }
         }
     }
 

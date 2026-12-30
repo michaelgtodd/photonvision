@@ -42,6 +42,7 @@ import org.photonvision.common.logging.Logger;
 import org.photonvision.common.logging.PvCSCoreLogger;
 import org.photonvision.common.networking.NetworkManager;
 import org.photonvision.common.recording.MatchRecorder;
+import org.photonvision.common.sharing.FrameSharer;
 import org.photonvision.common.util.TestUtils;
 import org.photonvision.server.Server;
 import org.photonvision.vision.apriltag.AprilTagFamily;
@@ -321,6 +322,7 @@ public class Main implements Callable<Integer> {
 
         logger.debug("Loading MatchRecorder...");
         MatchRecorder.start(conf.getHardwareSettings().recordMatches && !testMode);
+        FrameSharer.start();
 
         logger.debug("Loading SystemMonitor...");
         SystemMonitor.getInstance().logSystemInformation();
