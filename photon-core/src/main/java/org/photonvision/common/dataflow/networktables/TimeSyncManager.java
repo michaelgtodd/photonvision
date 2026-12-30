@@ -17,6 +17,7 @@
 
 package org.photonvision.common.dataflow.networktables;
 
+import java.util.OptionalLong;
 import org.photonvision.common.configuration.NetworkConfig;
 import org.photonvision.common.logging.LogGroup;
 import org.photonvision.common.logging.Logger;
@@ -37,6 +38,7 @@ public class TimeSyncManager {
     private NetworkTableInstance ntInstance;
     IntegerPublisher m_offsetPub;
     IntegerPublisher m_rtt2Pub;
+    IntegerPublisher m_maxErrorPub;
     IntegerPublisher m_pingsPub;
     IntegerPublisher m_pongsPub;
     IntegerPublisher m_lastPongTimePub;
@@ -50,6 +52,7 @@ public class TimeSyncManager {
                 kRootTable.getSubTable(".timesync").getSubTable(CameraServerJNI.getHostname());
         m_offsetPub = timeTable.getIntegerTopic("offset_ns").publish();
         m_rtt2Pub = timeTable.getIntegerTopic("rtt2_ns").publish();
+        m_maxErrorPub = timeTable.getIntegerTopic("max_error_ns").publish();
         m_pingsPub = timeTable.getIntegerTopic("ping_tx_count").publish();
         m_pongsPub = timeTable.getIntegerTopic("pong_rx_count").publish();
         m_lastPongTimePub = timeTable.getIntegerTopic("pong_rx_time_ns").publish();
@@ -73,6 +76,27 @@ public class TimeSyncManager {
         // ????? should never hit
         logger.error("Client and server and null?");
         return 0;
+    }
+
+    /**
+     * How local times relate to the robot's.
+     *
+     * @param offset add this to a local time to get the server's, in ns
+     * @param sincePong time since the server last answered, in ns
+     * @param tablesOffset the same as offset, by NetworkTables; empty if it is not connected
+     */
+    record Sync(long offset, long sincePong, OptionalLong tablesOffset) {
+        /** Add this to a local time before publishing a value with it, in ns. */
+        long tablesCorrection() {
+            return PublishTimes.correction(offset, sincePong, tablesOffset);
+        }
+    }
+
+    synchronized Sync getSync() {
+        // as the server, our time is the network's
+        if (m_client == null) return new Sync(0, 0, OptionalLong.empty());
+        var m = m_client.getPingMetadata();
+        return new Sync(m.offset, m.timeSinceLastPong(), ntInstance.getServerTimeOffset());
     }
 
     synchronized void setConfig(NetworkConfig config) {
@@ -125,6 +149,7 @@ public class TimeSyncManager {
 
                 m_offsetPub.set(m.offset);
                 m_rtt2Pub.set(m.rtt2);
+                m_maxErrorPub.set(m.maxError);
                 m_pingsPub.set(m.pingsSent);
                 m_pongsPub.set(m.pongsReceived);
                 m_lastPongTimePub.set(m.lastPongTime);

@@ -43,6 +43,9 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
 
     private final NTTopicSet ts = new NTTopicSet();
     private LocalizerPublisher localizer;
+    private final PublishTimes resultTimes = new PublishTimes();
+    // all cameras publish to the same topic
+    private static final PublishTimes cornerTimes = new PublishTimes();
     private volatile String cameraNickname;
 
     NTDataChangeListener pipelineIndexListener;
@@ -188,7 +191,8 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
         updateEntries();
         synchronized (this) {
             if (localizer != null) localizer.close();
-            localizer = new LocalizerPublisher(rootTable.getInstance(), newCameraNickname);
+            localizer =
+                    new LocalizerPublisher(rootTable.getInstance(), newCameraNickname, cornerTimes);
         }
     }
 
@@ -207,60 +211,65 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
                             List.of(),
                             result.inputAndOutputFrame);
         else acceptedResult = result;
-        var offsetNanos = NetworkTablesManager.getInstance().getOffset();
+        var sync = NetworkTablesManager.getInstance().getTimeSync();
+        long now = NetworkTablesJNI.now();
+        // Everything that comes from this result is published with the same time. The states of
+        // the camera further down are not: they are also published from elsewhere.
+        long time = resultTimes.next(now + sync.tablesCorrection(), sync.tablesOffset());
 
         // Transform the metadata timestamps from the local wpi::nt::Now timebase to the Time Sync
         // Server's timebase. Timestamps are published in nanoseconds.
         var simplified =
                 new PhotonPipelineResult(
                         acceptedResult.sequenceID,
-                        result.getImageCaptureTimestampNanos() + offsetNanos,
-                        NetworkTablesJNI.now() + offsetNanos,
-                        NetworkTablesManager.getInstance().getTimeSinceLastPong(),
+                        result.getImageCaptureTimestampNanos() + sync.offset(),
+                        now + sync.offset(),
+                        sync.sincePong(),
                         TrackedTarget.simpleFromTrackedTargets(acceptedResult.targets),
                         acceptedResult.multiTagResult);
 
         // random guess at size of the array
-        ts.resultPublisher.set(simplified, 1024);
+        ts.resultPublisher.set(simplified, 1024, time);
         synchronized (this) { // the name can change meanwhile
-            localizer.accept(simplified, result); // this one has the time also while calibrating
+            // this one has the time also while calibrating
+            localizer.accept(simplified, result, time, sync.tablesOffset());
         }
         var recorder = MatchRecorder.get();
         if (recorder != null) recorder.result(cameraNickname, simplified, result);
         if (ConfigProvider.getInstance().getConfig().getNetworkConfig().shouldPublishProto) {
-            ts.protoResultPublisher.set(simplified);
+            ts.protoResultPublisher.set(simplified, time);
         }
 
         ts.pipelineIndexPublisher.set(pipelineIndexSupplier.get());
         ts.driverModePublisher.set(driverModeSupplier.getAsBoolean());
         ts.fpsLimitPublisher.set(fpsLimitSupplier.get());
         ts.enabledPublisher.set(enabledSupplier.getAsBoolean());
-        ts.latencyMillisEntry.set(acceptedResult.getLatencyMillis());
-        ts.fpsEntry.set(acceptedResult.fps);
-        ts.hasTargetEntry.set(acceptedResult.hasTargets());
+        ts.latencyMillisEntry.set(acceptedResult.getLatencyMillis(), time);
+        ts.fpsEntry.set(acceptedResult.fps, time);
+        ts.hasTargetEntry.set(acceptedResult.hasTargets(), time);
 
         if (acceptedResult.hasTargets()) {
             var bestTarget = acceptedResult.targets.get(0);
 
-            ts.targetPitchEntry.set(bestTarget.getPitch());
-            ts.targetYawEntry.set(bestTarget.getYaw());
-            ts.targetAreaEntry.set(bestTarget.getArea());
-            ts.targetSkewEntry.set(bestTarget.getSkew());
+            ts.targetPitchEntry.set(bestTarget.getPitch(), time);
+            ts.targetYawEntry.set(bestTarget.getYaw(), time);
+            ts.targetAreaEntry.set(bestTarget.getArea(), time);
+            ts.targetSkewEntry.set(bestTarget.getSkew(), time);
 
             var pose = bestTarget.getBestCameraToTarget3d();
-            ts.targetPoseEntry.set(pose);
+            ts.targetPoseEntry.set(pose, time);
 
             var targetOffsetPoint = bestTarget.getTargetOffsetPoint();
-            ts.bestTargetPosX.set(targetOffsetPoint.x);
-            ts.bestTargetPosY.set(targetOffsetPoint.y);
+            ts.bestTargetPosX.set(targetOffsetPoint.x, time);
+            ts.bestTargetPosY.set(targetOffsetPoint.y, time);
         } else {
-            ts.targetPitchEntry.set(0);
-            ts.targetYawEntry.set(0);
-            ts.targetAreaEntry.set(0);
-            ts.targetSkewEntry.set(0);
-            ts.targetPoseEntry.set(new Transform3d());
-            ts.bestTargetPosX.set(0);
-            ts.bestTargetPosY.set(0);
+            ts.targetPitchEntry.set(0, time);
+            ts.targetYawEntry.set(0, time);
+            ts.targetAreaEntry.set(0, time);
+            ts.targetSkewEntry.set(0, time);
+            ts.targetPoseEntry.set(new Transform3d(), time);
+            ts.bestTargetPosX.set(0, time);
+            ts.bestTargetPosY.set(0, time);
         }
 
         // Something in the result can sometimes be null -- so check probably too many things
@@ -276,7 +285,7 @@ public class NTDataPublisher implements CVPipelineResultConsumer {
             ts.cameraDistortionPublisher.accept(new double[0]);
         }
 
-        ts.heartbeatPublisher.set(acceptedResult.sequenceID);
+        ts.heartbeatPublisher.set(acceptedResult.sequenceID, time);
 
         // TODO...nt4... is this needed?
         rootTable.getInstance().flush();
