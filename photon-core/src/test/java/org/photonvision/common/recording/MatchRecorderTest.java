@@ -40,6 +40,7 @@ import org.opencv.core.Mat;
 import org.opencv.core.MatOfByte;
 import org.opencv.core.Scalar;
 import org.opencv.imgcodecs.Imgcodecs;
+import org.photonvision.BuildInfo;
 import org.photonvision.common.LoadJNI;
 import org.photonvision.common.configuration.ConfigProvider;
 import org.photonvision.common.hardware.metrics.DeviceMetrics;
@@ -199,6 +200,7 @@ class MatchRecorderTest {
         assertTrue(log.get(CAMERA + "calibration").get(0).value.get().toString().contains("640"));
         assertTrue(log.containsKey("/photonvision/fieldLayout"));
         assertTrue(log.containsKey("systemTime"));
+        assertEquals(BuildInfo.json(), log.get("/photonvision/build").get(0).value.get());
         assertEquals(5, log.get("NT:/DriverStation/ControlWord").size());
         assertEquals(0, recorder.status().skippedPictures());
     }

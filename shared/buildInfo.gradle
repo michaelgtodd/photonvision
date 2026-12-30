@@ -1,0 +1,111 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+// Writes which code is built, and where, for org.photonvision.BuildInfo. What can't be
+// found out is "unknown". No names of people or computers: this ends up in public JARs.
+
+def mostChangesListed = 50
+
+// What git answers, or null if it can't
+def git = { String... arguments ->
+    try {
+        def answer = providers.exec {
+            workingDir = rootDir
+            environment 'LC_ALL', 'C'
+            commandLine([
+                'git',
+                '--no-optional-locks',
+                *arguments
+            ])
+            ignoreExitValue = true
+        }
+        return answer.result.get().exitValue == 0 ? answer.standardOutput.asText.get() : null
+    } catch (Exception ignored) {
+        return null // not installed
+    }
+}
+
+// Lines like "modified: README.md", and a hash of what is in these files
+def readChanges = { String status ->
+    def hash = MessageDigest.getInstance('SHA-256')
+    def changes = status.split('\0').findAll().collect { entry ->
+        def (state, name) = [
+            entry.substring(0, 2),
+            entry.substring(3)
+        ]
+        hash.update("$state $name\0".getBytes('UTF-8'))
+        def file = new File(rootDir, name)
+        if (file.isFile()) file.eachByte(1 << 16) { bytes, count -> hash.update(bytes, 0, count) }
+        def what = state == '??' ? 'untracked'
+                : state.contains('U') || state in ['AA', 'DD'] ? 'conflict'
+                : state.contains('D') ? 'deleted'
+                : state.contains('A') ? 'added' : 'modified'
+        return "$what: ${name.replaceAll(/\p{Cntrl}/, '?')}".toString()
+    }
+    return [
+        changes,
+        hash.digest().encodeHex().toString().take(12)
+    ]
+}
+
+def readBuildInfo = {
+    def unknown = 'unknown'
+    def info = [Commit: unknown, Branch: unknown, CommitTime: unknown,
+        BuildTime: Instant.now().truncatedTo(ChronoUnit.SECONDS).toString(),
+        Dirty: unknown, ChangeCount: null, Changes: null, ChangesHash: unknown]
+    def notes = []
+    def env = System.getenv()
+
+    // Empty in the top folder of a repository. Sources without git can be inside of another one.
+    def folder = git('rev-parse', '--show-prefix')
+    def commit = folder?.trim() == '' ? git('rev-parse', '--verify', '--quiet', 'HEAD^{commit}') : null
+    if (commit != null) {
+        info.Commit = commit.trim()
+        def seconds = git('show', '-s', '--no-show-signature', '--format=%ct', 'HEAD')
+        if (seconds != null) info.CommitTime = Instant.ofEpochSecond(seconds.trim() as long).toString()
+
+        // GitHub checks out a commit, not a branch
+        def branch = git('symbolic-ref', '--short', '--quiet', 'HEAD') ?: env.GITHUB_REF_NAME
+        if (branch) info.Branch = branch.trim()
+        else notes << 'no branch is checked out'
+
+        def status = git('status', '--porcelain', '-z', '--no-renames', '--untracked-files=all')
+        if (status != null) {
+            def (changes, hash) = readChanges(status)
+            info.Dirty = (!changes.isEmpty()).toString()
+            info.ChangeCount = changes.size()
+            info.Changes = changes.take(mostChangesListed)
+            info.ChangesHash = changes ? hash : 'none'
+        } else {
+            notes << 'git status failed'
+        }
+    } else {
+        notes << 'git was not there, did not trust the folder, or the sources are not in a repository of their own'
+    }
+
+    info.BuiltBy = env.GITHUB_ACTIONS == 'true'
+            ? "CI $env.GITHUB_SERVER_URL/$env.GITHUB_REPOSITORY/actions/runs/$env.GITHUB_RUN_ID".toString()
+            : env.CI ? 'CI' : 'local build'
+    info.Platform = wpilibNativeName
+    info.Libraries = "WPILib $wpilibVersion, OpenCV $openCVversion, mrcal $mrcalVersion, NAPA $napaVersion, RKNN $rknnVersion, TFLite $tfliteVersion, libcamera driver $libcameraDriverVersion".toString()
+    info.Note = notes.join('; ')
+    return info
+}
+
+def writeBuildInfo = tasks.register('writeBuildInfo') {
+    def folder = layout.buildDirectory.dir('generated/build-info')
+    outputs.dir folder
+    outputs.upToDateWhen { false } // git has to be asked every time
+    doLast {
+        def file = folder.get().file('photonvision-build.json').asFile
+        def info = readBuildInfo()
+        // The same code again keeps its time, so that there is nothing to build again
+        def last = file.exists() ? new JsonSlurper().parse(file) : [:]
+        if (info.Dirty != 'unknown' && info + [BuildTime: last.BuildTime] == last) return
+            file.text = JsonOutput.toJson(info)
+    }
+}
+sourceSets.main.resources.srcDir writeBuildInfo
