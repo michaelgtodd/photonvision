@@ -128,6 +128,7 @@ docs/additional-resources/best-practices
 docs/additional-resources/config
 docs/additional-resources/match-recorder
 docs/additional-resources/nt-api
+docs/additional-resources/shared-frames
 docs/benchmarks/index
 docs/contributing/index
 ```
