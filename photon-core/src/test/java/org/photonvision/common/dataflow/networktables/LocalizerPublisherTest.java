@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.opencv.core.Size;
@@ -136,9 +137,7 @@ class LocalizerPublisherTest {
                 LocalizerPublisher.calibrationId(lens), LocalizerPublisher.calibrationId(other));
     }
 
-    @Test
-    void sendsOnlyOnceTheRobotGivesTheCameraANumber() throws InterruptedException {
-        var inst = NetworkTableInstance.create();
+    private static CVPipelineResult calibratedResult() {
         var frame =
                 new Frame(
                         1,
@@ -159,8 +158,14 @@ class LocalizerPublisherTest {
                                         1,
                                         CameraLensModel.LENSMODEL_OPENCV,
                                         null)));
-        var source = new CVPipelineResult(1, 0, 0, List.of(), frame);
-        try (var publisher = new LocalizerPublisher(inst, "front");
+        return new CVPipelineResult(1, 0, 0, List.of(), frame);
+    }
+
+    @Test
+    void sendsOnlyOnceTheRobotGivesTheCameraANumber() throws InterruptedException {
+        var inst = NetworkTableInstance.create();
+        var source = calibratedResult();
+        try (var publisher = new LocalizerPublisher(inst, "front", new PublishTimes());
                 var corners =
                         inst.getRawTopic("/Localizer/corners")
                                 .subscribe(
@@ -174,22 +179,53 @@ class LocalizerPublisherTest {
                 var number = inst.getIntegerTopic("/Localizer/cameraIds/front").publish()) {
             var tags = List.of(tag(7, 1, 1, 1, 2, 1, 2, 2, 1, 2));
             var synced = new PhotonPipelineResult(1, 1000, 2000, 500_000_000L, tags);
-            publisher.accept(synced, source);
+            publisher.accept(synced, source, 5000, OptionalLong.empty());
             assertEquals(0, corners.readQueue().length);
 
             number.set(2);
-            publisher.accept(new PhotonPipelineResult(1, 1000, 2000, Long.MAX_VALUE, tags), source);
+            publisher.accept(
+                    new PhotonPipelineResult(1, 1000, 2000, Long.MAX_VALUE, tags),
+                    source,
+                    5000,
+                    OptionalLong.empty());
             assertEquals(
                     0, corners.readQueue().length, "the times are not on the robot's clock yet");
 
-            publisher.accept(synced, source);
-            publisher.accept(synced, source);
+            publisher.accept(synced, source, 5000, OptionalLong.empty());
+            publisher.accept(synced, source, 5000, OptionalLong.empty());
             assertEquals(2, corners.readQueue().length);
             assertEquals(120, lens.get().length);
 
             number.set(-1);
-            publisher.accept(synced, source);
+            publisher.accept(synced, source, 5000, OptionalLong.empty());
             assertEquals(0, corners.readQueue().length);
+        } finally {
+            inst.close();
+        }
+    }
+
+    @Test
+    void camerasThatOvertakeEachOtherLoseNothing() {
+        var inst = NetworkTableInstance.create();
+        var times = new PublishTimes();
+        var source = calibratedResult();
+        var result = new PhotonPipelineResult(1, 1000, 2000, 0, List.of());
+        try (var front = new LocalizerPublisher(inst, "front", times);
+                var rear = new LocalizerPublisher(inst, "rear", times);
+                var corners =
+                        inst.getRawTopic("/Localizer/corners")
+                                .subscribe(
+                                        LocalizerPublisher.CORNERS_TYPE,
+                                        new byte[0],
+                                        PubSubOption.SEND_ALL,
+                                        PubSubOption.KEEP_DUPLICATES);
+                var one = inst.getIntegerTopic("/Localizer/cameraIds/front").publish();
+                var two = inst.getIntegerTopic("/Localizer/cameraIds/rear").publish()) {
+            one.set(1);
+            two.set(2);
+            front.accept(result, source, 7000, OptionalLong.empty());
+            rear.accept(result, source, 6000, OptionalLong.empty());
+            assertEquals(2, corners.readQueue().length);
         } finally {
             inst.close();
         }

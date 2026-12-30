@@ -70,6 +70,21 @@ When the server receives a **TSP Ping Message** from any client, it shall respon
 
 When the client receives a **TSP Pong Message** from the server, it shall verify that the `Client Local Time` corresponds to the currently in-flight TSP Ping message; if not, it shall drop this packet. The round trip time (RTT) shall be computed from the delta between the message's data value and the current local time.  If the RTT is less than that from previous measurements, the client shall use the timestamp in the message plus ½ the RTT as the server time equivalent to the current local time, and use this equivalence to compute server time base timestamps from local time for future messages.
 
+PhotonVision keeps the last two minutes of measurements and uses the one that can be least wrong by now: half its RTT, plus 100 microseconds for each second of age, because the clocks do not run at exactly the same speed. A median would not do: a busy network delays many replies in a row, all in the same direction. If a new measurement contradicts the kept ones by more than all of their possible errors, a clock was set, and the kept ones are dropped. When it starts, it sends eight pings 100 milliseconds apart, so that a quick one is among them soon.
+
+### What NetworkTables does with the times
+
+NetworkTables gives every value a time too, and robot logs use that one. Its client measures the offset only once per connection, and adds it to every time that it sends. After half an hour that can be more than 50 milliseconds off. So PhotonVision publishes each result, and everything that comes from it, with the local time plus the difference between our offset and `NetworkTableInstance.getServerTimeOffset()`: NetworkTables' own offset cancels out, and the result arrives with the same time as in its metadata. Without a pong in the last 5 seconds, without a connection, or if the two offsets are more than 5 seconds apart (then one is from before the server restarted), the time is left alone. It never goes back within a topic, because NetworkTables drops values that are older than the last one. Until time has caught up, results have the time of the last one.
+
+### What we left out of NTP
+
+NTP solves the same problem for the whole internet. Keeping the measurement with the lowest delay, distrust that grows with age, the burst at the start, noticing a set clock and an honest error bound come from there. These did not earn their place here, with one server on a local network and a ping a second:
+
+- Estimating the difference in the clocks' speed (NTP's frequency loop, chrony's regression) only helps during long delays: in a simulation with 25 seconds of delay, the offset was off by up to 0.9 instead of 1.3 milliseconds. The speed changes within minutes, so an estimate can also be wrong.
+- The huff-n'-puff filter for delays in one direction, put in front of the median, was worse than the measurement with the lowest delay in every simulated case.
+- Slewing instead of stepping: a wrong offset should be put right at once.
+- The server's receive and send times, and time stamps from the kernel or network card: the server answers at once, so there is little to gain, and the first would need a new protocol version.
+
 ## Transport
 
 Communication between server and clients shall occur over the User Datagram Protocol (UDP) Port 5810.
@@ -106,7 +121,8 @@ Clients may publish statistics to NetworkTables. If they do, they shall publish 
 | ping_tx_count | Integer | The total number of TSP Ping packets transmitted |
 | ping_rx_count | Integer | The total number of TSP Ping packets received |
 | pong_rx_time_ns | Integer | The time, in client local time, that the last pong was received |
-| rtt2_ns | Integer | The time in ns from last complete (ping transmission to pong reception) |
+| max_error_ns | Integer | The most that offset_ns can be wrong, as of the last pong. It grows by another 100 microseconds for each second since |
+| rtt2_ns | Integer | The time in ns from last complete (ping transmission to pong reception). That measurement's offset is wrong by at most half of this |
 
 PhotonVision has chosen to publish to the sub-table `/photonvision/.timesync/{DEVICE_HOSTNAME}`. Future implementations of this protocol may decide to implement this as a structured data type.
 

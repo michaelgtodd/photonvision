@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 import org.photonvision.targeting.TargetCorner;
@@ -62,25 +63,24 @@ class LocalizerPublisher implements AutoCloseable {
      */
     private static final double HALF_PIXEL = 0.5;
 
-    /**
-     * The robot's clock is asked for the time every second. After this long without an answer,
-     * times are not on it.
-     */
-    private static final long LONGEST_WITHOUT_PONG_NS = 5_000_000_000L;
-
     private static final PubSubOption[] EVERY_MESSAGE = {
         PubSubOption.periodic(0.005), PubSubOption.SEND_ALL, PubSubOption.KEEP_DUPLICATES
     };
 
     private final NetworkTableInstance inst;
     private final IntegerSubscriber cameraId;
+    private final PublishTimes cornerTimes;
     private RawPublisher corners;
     private RawPublisher calibration;
     private int calibrationCamera = -1;
     private byte[] sentCalibration;
 
-    LocalizerPublisher(NetworkTableInstance inst, String cameraName) {
+    /**
+     * @param cornerTimes the same for all cameras, as they publish to the same topic
+     */
+    LocalizerPublisher(NetworkTableInstance inst, String cameraName, PublishTimes cornerTimes) {
         this.inst = inst;
+        this.cornerTimes = cornerTimes;
         cameraId = inst.getIntegerTopic("/Localizer/cameraIds/" + cameraName).subscribe(-1);
     }
 
@@ -89,15 +89,21 @@ class LocalizerPublisher implements AutoCloseable {
      *
      * @param result what PhotonLib gets, with its times on the robot's clock
      * @param source the same result, for what PhotonLib does not get
+     * @param time when to say it was published
+     * @param tablesOffset NetworkTables' offset to the server's time, if it is connected
      */
-    void accept(PhotonPipelineResult result, CVPipelineResult source) {
+    void accept(
+            PhotonPipelineResult result,
+            CVPipelineResult source,
+            long time,
+            OptionalLong tablesOffset) {
         long camera = cameraId.get();
         if (camera < 0 || camera > MAX_CAMERA) {
             closePublishers();
             return;
         }
         long sincePong = result.metadata.timeSinceLastPong;
-        if (sincePong < 0 || sincePong > LONGEST_WITHOUT_PONG_NS) return;
+        if (sincePong < 0 || sincePong > PublishTimes.LONGEST_WITHOUT_PONG_NS) return;
 
         byte[] lens =
                 source.inputAndOutputFrame == null
@@ -120,14 +126,18 @@ class LocalizerPublisher implements AutoCloseable {
         if (corners == null) {
             corners = inst.getRawTopic("/Localizer/corners").publish(CORNERS_TYPE, EVERY_MESSAGE);
         }
-        corners.set(
+        var message =
                 encodeCorners(
                         result.metadata.captureTimestampNanos,
                         source.getImageCaptureTimestampNanos(),
                         (int) camera,
                         calibrationId(lens),
                         exposureMicros(source.autoExposureStatus),
-                        result.targets));
+                        result.targets);
+        // Another camera can have published a newer result already. Both must get there.
+        synchronized (cornerTimes) {
+            corners.set(message, cornerTimes.next(time, tablesOffset));
+        }
     }
 
     /** How long the picture was exposed, 0 if that is not known. */

@@ -49,9 +49,20 @@ public class PacketPublisher<T> implements AutoCloseable {
     }
 
     public void set(T value, int byteSize) {
+        set(value, byteSize, 0);
+    }
+
+    /**
+     * Publish a value with a time of its own.
+     *
+     * @param value The value to publish
+     * @param byteSize A guess at the size of the packed value
+     * @param time When it was published, on the local wpi::nt::Now timebase; 0 for the current time
+     */
+    public void set(T value, int byteSize, long time) {
         var packet = new Packet(byteSize);
         photonStruct.pack(packet, value);
-        publisher.set(packet.getWrittenDataCopy());
+        publisher.set(packet.getWrittenDataCopy(), time);
     }
 
     public void set(T value) {

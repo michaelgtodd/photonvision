@@ -377,6 +377,10 @@ public class NetworkTablesManager {
         return m_timeSync.getOffset();
     }
 
+    TimeSyncManager.Sync getTimeSync() {
+        return m_timeSync.getSync();
+    }
+
     private void setClientMode(NetworkConfig config) {
         ntInstance.stopServer();
         ntInstance.stopClient();

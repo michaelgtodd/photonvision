@@ -15,7 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <cstdint>
+#include <cstdlib>
+
 #include <catch2/catch_test_macros.hpp>
+#include <net/ClockOffsetFilter.h>
 #include <net/TimeSyncClient.h>
 #include <net/TimeSyncServer.h>
 #include <wpi/hal/HAL.h>
@@ -150,4 +154,69 @@ TEST_CASE("TimeSyncClientTest CalculateBoth", "[timesync]") {
   CHECK(network_latency * 2 == client.GetMetadata().rtt2);
   CHECK(1u == client.GetMetadata().pongsReceived);
   CHECK(pong_client_time == client.GetMetadata().lastPongTime);
+}
+
+TEST_CASE("ClockOffsetFilterTest Busy network", "[timesync]") {
+  wpi::tsp::ClockOffsetFilter filter;
+  constexpr int64_t second{1'000'000'000};
+  constexpr int64_t ms{1'000'000};
+
+  // GIVEN clocks that drift apart by 40 us a second, and quick ping-pongs
+  int64_t trueOffset{18 * second};
+  int64_t now{0};
+  auto pingPong = [&](int64_t there, int64_t back) {
+    now += second;
+    trueOffset += 40'000;
+    int64_t roundTrip = there + back;
+    int64_t measured = trueOffset + there - roundTrip / 2;
+    return std::abs(filter.Calculate(now, measured, roundTrip) - trueOffset);
+  };
+  for (int i = 0; i < 40; i++) {
+    CHECK(pingPong(ms / 4, ms / 4) < ms / 10);
+  }
+
+  // WHEN pongs are 25 ms late for longer than half of 30 seconds
+  // THEN the offset only drifts, instead of being 12.5 ms wrong
+  for (int i = 0; i < 25; i++) {
+    CHECK(pingPong(ms / 4, 25 * ms) < 11 * ms / 10);
+  }
+
+  // AND the first quick ping-pong puts it right
+  CHECK(pingPong(ms / 4, ms / 4) < ms / 10);
+  CHECK(filter.MaxError(now) == ms / 4);
+  CHECK(filter.MaxError(now + 10 * second) == ms / 4 + ms);
+}
+
+TEST_CASE("ClockOffsetFilterTest Clock set", "[timesync]") {
+  wpi::tsp::ClockOffsetFilter filter;
+  constexpr int64_t second{1'000'000'000};
+  constexpr int64_t ms{1'000'000};
+
+  for (int i = 1; i <= 40; i++) {
+    CHECK(filter.Calculate(i * second, 7 * second, ms / 2) == 7 * second);
+  }
+
+  // WHEN the server's clock is set, THEN one ping-pong is enough, even a slow
+  // one
+  CHECK(filter.Calculate(41 * second, 2 * second, 4 * ms) == 2 * second);
+}
+
+TEST_CASE("TimeSyncProtocolTest Starts with a burst", "[timesync]") {
+  using namespace wpi::tsp;
+  using namespace std::chrono_literals;
+
+  TimeSyncServer server{5813};
+  server.Start();
+  // pings only once in 10 s after the burst
+  TimeSyncClient client{"127.0.0.1", 5813, 10s};
+  client.Start();
+  std::this_thread::sleep_for(2s);
+
+  TimeSyncClient::Metadata m = client.GetMetadata();
+  CHECK(m.pingsSent == 8u);
+  CHECK(m.pongsReceived > 0u);
+  CHECK(std::abs(m.offset) <= m.maxError);
+
+  client.Stop();
+  server.Stop();
 }
