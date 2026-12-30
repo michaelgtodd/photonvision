@@ -31,8 +31,8 @@ namespace tsp {
  * the quickest round trip.
  *
  * One ping-pong's offset is wrong by at most half its round trip, and by that
- * much if all of the delay is in one direction. A busy network delays many pings
- * in a row, all in the same direction, so their median is wrong too. The
+ * much if all of the delay is in one direction. A busy network delays many
+ * pings in a row, all in the same direction, so their median is wrong too. The
  * quickest recent ping-pong isn't. An older one loses trust slowly, because the
  * two clocks don't run at exactly the same speed.
  *
@@ -71,6 +71,11 @@ class ClockOffsetFilter {
       m_samples.pop_front();
     }
     return Best(localTime).offset;
+  }
+
+  /** The most that the best offset can be wrong by now. */
+  int64_t MaxError(int64_t localTime) const {
+    return m_samples.empty() ? 0 : Error(Best(localTime), localTime);
   }
 
  private:

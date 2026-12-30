@@ -183,6 +183,8 @@ TEST_CASE("ClockOffsetFilterTest Busy network", "[timesync]") {
 
   // AND the first quick ping-pong puts it right
   CHECK(pingPong(ms / 4, ms / 4) < ms / 10);
+  CHECK(filter.MaxError(now) == ms / 4);
+  CHECK(filter.MaxError(now + 10 * second) == ms / 4 + ms);
 }
 
 TEST_CASE("ClockOffsetFilterTest Clock set", "[timesync]") {
@@ -197,4 +199,24 @@ TEST_CASE("ClockOffsetFilterTest Clock set", "[timesync]") {
   // WHEN the server's clock is set, THEN one ping-pong is enough, even a slow
   // one
   CHECK(filter.Calculate(41 * second, 2 * second, 4 * ms) == 2 * second);
+}
+
+TEST_CASE("TimeSyncProtocolTest Starts with a burst", "[timesync]") {
+  using namespace wpi::tsp;
+  using namespace std::chrono_literals;
+
+  TimeSyncServer server{5813};
+  server.Start();
+  // pings only once in 10 s after the burst
+  TimeSyncClient client{"127.0.0.1", 5813, 10s};
+  client.Start();
+  std::this_thread::sleep_for(2s);
+
+  TimeSyncClient::Metadata m = client.GetMetadata();
+  CHECK(m.pingsSent == 8u);
+  CHECK(m.pongsReceived > 0u);
+  CHECK(std::abs(m.offset) <= m.maxError);
+
+  client.Stop();
+  server.Stop();
 }

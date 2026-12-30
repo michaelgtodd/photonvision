@@ -36,14 +36,22 @@ public class TimeSyncClient {
         public long lastPongTime;
         // RTT2, time from ping send to pong receive at the client, nS
         public long rtt2;
+        // how far the offset can be off at most, as of the last pong, nS
+        public long maxError;
 
         public PingMetadata(
-                long offset, long pingsSent, long pongsReceived, long lastPongTime, long rtt2) {
+                long offset,
+                long pingsSent,
+                long pongsReceived,
+                long lastPongTime,
+                long rtt2,
+                long maxError) {
             this.offset = offset;
             this.pingsSent = pingsSent;
             this.pongsReceived = pongsReceived;
             this.lastPongTime = lastPongTime;
             this.rtt2 = rtt2;
+            this.maxError = maxError;
         }
 
         @Override
@@ -58,6 +66,8 @@ public class TimeSyncClient {
                     + lastPongTime
                     + ", rtt2="
                     + rtt2
+                    + ", maxError="
+                    + maxError
                     + "]";
         }
 
@@ -145,7 +155,7 @@ public class TimeSyncClient {
             }
 
             System.err.println("TimeSyncClient: use after free?");
-            return new PingMetadata(0, 0, 0, 0, 0);
+            return new PingMetadata(0, 0, 0, 0, 0, 0);
         }
     }
 

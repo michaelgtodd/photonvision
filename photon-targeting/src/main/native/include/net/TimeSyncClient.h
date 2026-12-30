@@ -44,6 +44,8 @@ class TimeSyncClient {
     size_t pingsSent{0};
     size_t pongsReceived{0};
     uint64_t lastPongTime{0};
+    // the most that the offset can be off, as of the last pong
+    int64_t maxError{0};
   };
 
  private:
@@ -70,6 +72,12 @@ class TimeSyncClient {
   TspPing m_lastPing{};
 
   ClockOffsetFilter m_offsetFilter{};
+
+  // The first pings follow each other quickly, so that a good one is among them
+  // soon
+  static constexpr int kBurst = 8;
+  static constexpr std::chrono::milliseconds kBurstDelay{100};
+  int m_burstLeft{kBurst};
 
   void Tick();
 

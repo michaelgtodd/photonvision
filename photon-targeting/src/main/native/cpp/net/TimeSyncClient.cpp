@@ -17,6 +17,7 @@
 
 #include "net/TimeSyncClient.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <mutex>
@@ -71,6 +72,7 @@ void wpi::tsp::TimeSyncClient::UpdateStatistics(uint64_t pong_local_time,
     std::lock_guard lock{m_offsetMutex};
     m_metadata.offset = filtered;
     m_metadata.rtt2 = rtt2;
+    m_metadata.maxError = m_offsetFilter.MaxError(pong_local_time);
     m_metadata.pongsReceived++;
     m_metadata.lastPongTime = pong_local_time;
   }
@@ -80,6 +82,10 @@ void wpi::tsp::TimeSyncClient::Tick() {
   // wpi::util::println("wpi::tsp::TimeSyncClient::Tick");
   // Regardless of if we've gotten a pong back yet, we'll ping again. this is
   // pretty naive but should be "fine" for now?
+
+  if (m_burstLeft > 0 && --m_burstLeft == 0) {
+    m_pingTimer->Start(m_loopDelay, m_loopDelay);
+  }
 
   uint64_t ping_local_time{m_timeProvider()};
 
@@ -186,7 +192,7 @@ void wpi::tsp::TimeSyncClient::Start() {
   m_pingTimer->timeout.connect(&wpi::tsp::TimeSyncClient::Tick, this);
 
   m_loopRunner.ExecSync([this](wpi::net::uv::Loop&) {
-    m_pingTimer->Start(m_loopDelay, m_loopDelay);
+    m_pingTimer->Start(0ms, std::min(m_loopDelay, kBurstDelay));
   });
 }
 

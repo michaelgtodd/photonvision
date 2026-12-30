@@ -77,7 +77,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
     return JNI_ERR;
   }
 
-  metadataCtor = env->GetMethodID(metadataClass, "<init>", "(JJJJJ)V");
+  metadataCtor = env->GetMethodID(metadataClass, "<init>", "(JJJJJJ)V");
   if (!metadataCtor) {
     std::printf("Couldn't find constructor!");
     return JNI_ERR;
@@ -164,8 +164,9 @@ Java_org_photonvision_jni_TimeSyncClient_getLatestMetadata
   CHECK_PTR_RETURN(ptr, nullptr);
   TimeSyncClient* client = reinterpret_cast<TimeSyncClient*>(ptr);
   auto m{client->GetMetadata()};
-  auto ret = env->NewObject(metadataClass, metadataCtor, m.offset, m.pingsSent,
-                            m.pongsReceived, m.lastPongTime, m.rtt2);
+  auto ret =
+      env->NewObject(metadataClass, metadataCtor, m.offset, m.pingsSent,
+                     m.pongsReceived, m.lastPongTime, m.rtt2, m.maxError);
 
   return ret;
 }
